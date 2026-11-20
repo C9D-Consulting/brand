@@ -1,5 +1,8 @@
 # Visual System
 
+> **v3.0 document mode.** Briefs, memos, reports, RFQs and proposals no longer use the dark ground. They follow `document-system.md` (light paper, 17 px body, sentence-case headings, summary first), which is grounded in published readability research. Everything below still governs the site, slides and social.
+
+
 The Dossier aesthetic translates to four locked subsystems: color, typography, logo, spatial. Each subsystem has tokens, rules, and a list of refused patterns. Apply all four together; partial application reads as decoration.
 
 This file is reconstructed from the locked §9 Visual Identity Doc artifact. Items marked **[locked]** are verified against source. Items marked **[derived]** are reasonable extrapolations flagged for review. The companion HTML design system (`c9d-design-system-vol-01.html`) is the executable instance.
