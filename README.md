@@ -39,7 +39,7 @@ c9d-consulting-brand/     The brand skill. Strategic foundation and production a
 c9d-brand-guard/          The compliance skill. Verifies artifacts against v2.3.
 
 generators/               Scripts that produce the renders below
-  c9d_html_build.py       Markdown with document front matter to a branded HTML page
+  c9d_html_build.py       Markdown with document front matter to a branded HTML page (v3.0 document mode; see references/document-system.md)
   c9d_docx_build.py       The same source to a branded Word file (light mode, fonts embedded)
   c9d_slides_build.py     Markdown with deck front matter to a branded HTML slide deck
   c9d_flyer_build.py      Markdown with document front matter to a one-page flyer PDF (proposed layout)

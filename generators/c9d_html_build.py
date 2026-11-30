@@ -22,7 +22,7 @@ import sys
 from collections import Counter
 from datetime import date
 
-VERSION = "1.3"
+VERSION = "2.0"
 
 REQUIRED_KEYS = ["file_id", "classification", "title", "subtitle",
                  "prepared_for", "prepared_by", "version", "section_marker"]
@@ -58,6 +58,7 @@ def load_tokens(path=None, refresh=False):
     d = json.load(open(src, encoding="utf8"))
     pal = lambda mode: {k: d["color"][mode][g][k]["value"] for g, k in TOKEN_ORDER}
     BRAND.update(source=src, dark=pal("dark"), light=pal("light"),
+                 document=pal("document") if "document" in d["color"] else pal("light"),
                  attribution=d["naming"]["founder"]["attribution"],
                  closing=d["naming"]["tagline"]["value"])
     return BRAND
@@ -66,166 +67,191 @@ def css_vars(p):
     return "".join(f"--{k}:{v};" for k, v in p.items())
 
 def render_css():
-    """CSS with the three palettes filled from tokens.json. Print is ink on white paper,
-    as in the PDF build: only the page ground and the paper token differ from light mode."""
-    prnt = dict(BRAND["light"], bg="#ffffff", paper="#f8f4eb")
-    return (CSS.replace("/*@DARK@*/", css_vars(BRAND["dark"]))
-               .replace("/*@LIGHT@*/", css_vars(BRAND["light"]))
+    """CSS with the palettes filled from tokens.json. Document mode (light paper) is the
+    default; front matter `mode: dark` switches the screen palette. Print is always
+    document mode on white paper."""
+    doc = BRAND["document"]
+    prnt = dict(doc, bg=doc["paper"])
+    return (CSS.replace("/*@DOC@*/", css_vars(doc))
+               .replace("/*@DARK@*/", css_vars(BRAND["dark"]))
                .replace("/*@PRINT@*/", css_vars(prnt)))
 
-FONTS_HREF = ("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@200..600"
+FONTS_HREF = ("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400..700"
               "&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@400..600&display=swap")
 
 CSS = r"""
+/* Document mode (brand v3.0). Evidence-based reading defaults: dark ink on light paper,
+   17px body, 64-68 character measure, sentence-case headings, no letterspaced caps in
+   the reading flow, summary first. See references/document-system.md. */
 :root{
-  /*@DARK@*/
-  --space-1:4px;--space-2:8px;--space-3:16px;--space-4:24px;--space-5:32px;
-  --space-6:48px;--space-7:64px;--space-8:96px;--space-9:128px;
-  --font-display:'Inter Tight',Inter,-apple-system,system-ui,sans-serif;
+  /*@DOC@*/
+  --accent:var(--stamp-dim);
+  --font-sans:'Inter Tight',Inter,-apple-system,system-ui,sans-serif;
   --font-italic:'Instrument Serif',Georgia,serif;
   --font-mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
-  --track-eyebrow:0.18em;
-  color-scheme:dark;
-}
-:root[data-mode="light"],:root[data-theme="light"],.light-mode{
-  /*@LIGHT@*/
+  --measure:40rem;--wide:56rem;
   color-scheme:light;
+}
+:root[data-mode="dark"]{
+  /*@DARK@*/
+  --accent:var(--stamp);
+  color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html,body{background:var(--bg);color:var(--ink)}
-body{font-family:var(--font-display);font-size:17px;line-height:1.6;font-weight:400;
-  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
-  font-feature-settings:'ss01','cv11';min-height:100vh;overflow-x:hidden}
-a{color:var(--stamp);text-decoration:none;border-bottom:1px solid var(--stamp-dim)}
-a:hover{border-bottom-color:var(--stamp)}
+body{font-family:var(--font-sans);font-size:17px;line-height:1.62;font-weight:400;
+  font-feature-settings:'tnum' 0;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+a{color:var(--stamp);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;
+  text-decoration-color:color-mix(in srgb,var(--stamp) 40%,transparent)}
+a:hover{text-decoration-color:var(--stamp)}
 strong{font-weight:600;color:var(--ink-bright)}
-em{font-family:var(--font-italic);font-style:italic;font-weight:400;font-size:1.08em;color:var(--ink-bright)}
-code{font-family:var(--font-mono);font-size:.84em;letter-spacing:.02em;color:var(--ink-bright)}
-.mono{font-family:var(--font-mono);font-size:11px;letter-spacing:.04em;color:var(--ink-mute)}
-.stamp{font-family:var(--font-mono);font-weight:600;font-size:11px;text-transform:uppercase;
-  letter-spacing:var(--track-eyebrow);color:var(--stamp)}
-.stamp--refused{color:var(--classified)}
-.ph{color:var(--stamp)}
-.wordmark{font-family:var(--font-display);font-weight:400;letter-spacing:-0.04em;color:var(--ink-bright)}
+em{font-style:italic}
+code{font-family:var(--font-mono);font-size:.86em;color:var(--ink-bright)}
+.ph{color:var(--stamp);font-weight:500}
+.wordmark{font-weight:500;letter-spacing:-0.03em;color:var(--ink-bright);white-space:nowrap}
 .wordmark__c9d{color:var(--stamp)}
+.shell{max-width:var(--wide);margin:0 auto;padding:0 32px}
 
-.shell{max-width:1200px;margin:0 auto;padding:0 var(--space-6)}
+/* masthead: one quiet line */
+.mast{display:flex;justify-content:space-between;align-items:center;gap:16px;
+  padding:20px 0 16px;border-bottom:1px solid var(--rule);font-size:14px}
+.mast .wordmark{font-size:16px}
+.mast__meta{display:flex;align-items:center;gap:12px;white-space:nowrap;color:var(--ink-dim);font-size:13px}
+.tag{display:inline-block;font-size:12.5px;font-weight:600;line-height:1;padding:5px 8px 5px;
+  border-radius:3px;background:var(--bg-2);color:var(--ink-mute);border:1px solid var(--rule);white-space:nowrap}
+.tag--class{color:var(--stamp);border-color:color-mix(in srgb,var(--stamp) 35%,transparent);background:transparent}
+.tag--refused{color:var(--classified);border-color:var(--classified)}
+.tag--verified{color:var(--ink);background:var(--bg-2)}
+.tag--soft{background:transparent;color:var(--ink-mute)}
 
-/* chrome */
-.chrome{display:grid;grid-template-columns:1fr auto 1fr;gap:var(--space-3);align-items:center;
-  padding:var(--space-3) 0;border-bottom:1px solid var(--rule)}
-.chrome > span{white-space:nowrap}
-.chrome__c{text-align:center}.chrome__r{text-align:right}
+/* title block: compact, answers who and what in one screen */
+.head{padding:48px 0 32px}
+.head h1{font-size:clamp(34px,4.6vw,46px);font-weight:600;letter-spacing:-0.025em;line-height:1.1;
+  color:var(--ink-bright);max-width:22ch;text-wrap:balance}
+.head__sub{margin-top:12px;font-size:20px;line-height:1.45;color:var(--ink-mute);max-width:36em;text-wrap:pretty}
+.facts{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:8px 48px;margin-top:28px;
+  padding-top:16px;border-top:1px solid var(--rule)}
+.facts div{display:flex;flex-direction:column;gap:2px}
+.facts dt{font-size:13px;font-weight:500;color:var(--ink-dim)}
+.facts dd{font-size:15px;color:var(--ink)}
 
-/* cover */
-.cover{padding:var(--space-9) 0 var(--space-8);border-bottom:1px solid var(--rule)}
-.cover__eyebrow{margin-bottom:var(--space-6)}
-.cover__title{font-size:clamp(40px,6vw,72px);font-weight:300;letter-spacing:-0.04em;line-height:1.05;
-  color:var(--ink-bright);max-width:16ch;text-wrap:balance}
-.cover__rule{border:0;height:1px;background:var(--rule-bright);width:240px;margin:var(--space-5) 0}
-.cover__subtitle{font-size:22px;font-weight:300;line-height:1.4;color:var(--ink);max-width:40ch}
-.meta{margin-top:var(--space-7);max-width:720px;border-top:1px solid var(--rule)}
-.meta__row{display:grid;grid-template-columns:180px 1fr;gap:var(--space-4);padding:var(--space-2) 0;
-  border-bottom:1px solid var(--rule);align-items:baseline}
-.meta__row dt{font-family:var(--font-mono);font-size:10px;font-weight:600;text-transform:uppercase;
-  letter-spacing:var(--track-eyebrow);color:var(--stamp)}
-.meta__row dd{color:var(--ink)}
-.meta__row dd.mono{font-size:13px;color:var(--ink)}
+/* summary first */
+.summary{margin:8px 0 40px;padding:20px 24px;background:var(--bg-2);border-left:4px solid var(--accent);
+  border-radius:0 4px 4px 0;max-width:calc(var(--measure) + 48px)}
+.summary__label{display:block;font-size:13px;font-weight:600;color:var(--stamp);margin-bottom:6px}
+.summary p{font-size:19px;line-height:1.5;color:var(--ink-bright)}
 
-/* body: 5:7 asymmetric, rail carries the contents in mono */
-.doc{display:grid;grid-template-columns:5fr 7fr;gap:var(--space-6);padding:var(--space-8) 0}
-.rail{position:relative}
-.toc{position:sticky;top:var(--space-5);border-top:1px solid var(--rule)}
-.toc__label{display:block;padding:var(--space-3) 0 var(--space-2)}
-.toc ol{list-style:none}
-.toc li{border-bottom:1px solid var(--rule)}
-.toc a{display:grid;grid-template-columns:92px 1fr;gap:var(--space-2);padding:var(--space-2) 0;border:0;
-  color:var(--ink-mute);font-size:14px;line-height:1.35}
-.toc a:hover{color:var(--ink-bright)}
-.toc a .mono{font-size:10px;letter-spacing:.12em;color:var(--stamp);padding-top:2px}
-.prose{min-width:0}
-/* 28em holds the 65-character measure for Inter Tight at 17px; tables and headings may run wider */
-.prose p,.prose ul,.prose ol{max-width:28em}
-.lede{font-size:19px;font-weight:300;color:var(--ink-mute);margin-bottom:var(--space-6)}
-.prose > p,.prose section > p{margin-bottom:var(--space-4)}
-.section{padding-top:var(--space-7);scroll-margin-top:var(--space-4)}
-.section:first-of-type{padding-top:0}
-.section__eyebrow{display:block;margin-bottom:var(--space-3)}
-.section h2{font-size:clamp(30px,3.4vw,40px);font-weight:300;letter-spacing:-0.03em;line-height:1.1;
-  color:var(--ink-bright);text-wrap:balance}
-.section__rule{border:0;height:1px;background:var(--rule-bright);margin:var(--space-4) 0 var(--space-5)}
-.prose h3{font-size:24px;font-weight:300;letter-spacing:-0.02em;line-height:1.2;color:var(--ink-bright);
-  margin:var(--space-6) 0 var(--space-3)}
-.prose h4{font-size:18px;font-weight:500;letter-spacing:-0.01em;color:var(--ink-bright);
-  margin:var(--space-5) 0 var(--space-2)}
-.prose ul,.prose ol{list-style:none;margin:0 0 var(--space-4)}
-.prose li{position:relative;padding-left:var(--space-5);margin-bottom:var(--space-2)}
-.prose ul > li::before{content:"\2013";position:absolute;left:0;color:var(--stamp)}
+/* contents: compact, two columns */
+.contents{margin:0 0 8px;padding:16px 0 20px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.contents__label{display:block;font-size:13px;font-weight:600;color:var(--ink-dim);margin-bottom:8px}
+.contents ol{list-style:none;columns:2;column-gap:48px}
+.contents li{break-inside:avoid;padding:3px 0}
+.contents a{display:flex;gap:10px;color:var(--ink);text-decoration:none;font-size:15px}
+.contents a:hover{color:var(--stamp)}
+.contents .n{min-width:1.4em;color:var(--stamp);font-weight:600;font-variant-numeric:tabular-nums}
+
+/* reading column */
+.prose{padding:8px 0 48px}
+.prose p,.prose ul,.prose ol,.prose h3,.prose h4,.points{max-width:var(--measure)}
+.prose > p,.section > p{margin-bottom:16px;text-wrap:pretty}
+.section{padding-top:48px;scroll-margin-top:16px}
+.section h2{font-size:28px;font-weight:600;letter-spacing:-0.02em;
+  line-height:1.2;color:var(--ink-bright);padding-bottom:12px;margin-bottom:20px;border-bottom:1px solid var(--rule);
+  text-wrap:balance}
+.section h2 .n,.section h2 .lbl{display:inline-block;margin-right:.45em}
+.section h2 .n{color:var(--stamp);font-variant-numeric:tabular-nums}
+.section h2 + .points{border-top:0}
+.section h2 .lbl{font-size:14px;font-weight:600;color:var(--stamp);letter-spacing:0}
+.prose h3{font-size:20px;font-weight:600;letter-spacing:-0.01em;line-height:1.3;color:var(--ink-bright);
+  margin:32px 0 10px}
+.prose h4{font-size:17px;font-weight:600;color:var(--ink-bright);margin:24px 0 6px}
+.prose ul,.prose ol{list-style:none;margin:0 0 18px}
+.prose li{position:relative;padding-left:28px;margin-bottom:8px}
+.prose ul > li::before{content:"";position:absolute;left:6px;top:.72em;width:6px;height:6px;border-radius:50%;
+  background:var(--accent)}
 .prose ol{counter-reset:n}
 .prose ol > li{counter-increment:n}
-.prose ol > li::before{content:counter(n,decimal-leading-zero) ".";position:absolute;left:0;top:.25em;
-  font-family:var(--font-mono);font-size:12px;color:var(--stamp)}
-.sig{font-family:var(--font-mono);color:var(--ink-dim);letter-spacing:0}
+.prose ol > li::before{content:counter(n) ".";position:absolute;left:0;font-weight:600;color:var(--stamp);
+  font-variant-numeric:tabular-nums}
+.sig{font-family:var(--font-mono);color:var(--ink-dim)}
 
-/* tables: hairlines, mono caps header */
-.table-wrap{margin:var(--space-4) 0 var(--space-5);overflow-x:auto;border-top:1px solid var(--rule-bright)}
-table{width:100%;border-collapse:collapse}
-th{font-family:var(--font-mono);font-size:10px;font-weight:600;text-transform:uppercase;
-  letter-spacing:var(--track-eyebrow);color:var(--stamp);text-align:left;padding:var(--space-2) var(--space-3);
-  background:var(--bg-2);border-bottom:1px solid var(--rule-bright);vertical-align:bottom}
-td{padding:var(--space-2) var(--space-3);font-size:14px;line-height:1.5;color:var(--ink);
-  border-bottom:1px solid var(--rule);vertical-align:top}
-th:first-child,td:first-child{padding-left:0}
-th:first-child{padding-left:var(--space-2)}
-td:first-child{padding-left:var(--space-2)}
+/* key points: "**Label.** text" paragraphs become a scannable label column */
+.points{margin:0 0 20px;border-top:1px solid var(--rule)}
+.point{display:grid;grid-template-columns:11rem 1fr;gap:20px;padding:14px 0;border-bottom:1px solid var(--rule)}
+.point dt{font-weight:600;color:var(--ink-bright);line-height:1.45}
+.point dd{min-width:0}
+.point dd p + p,.point dd p + ul,.point dd p + ol{margin-top:10px}
+.point dd ul,.point dd ol{margin-bottom:0}
+
+/* tables: readable size, quiet header, hairlines */
+.table-wrap{margin:8px 0 24px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.5}
+th{font-size:13px;font-weight:600;color:var(--ink-mute);text-align:left;padding:8px 14px 8px 0;
+  border-bottom:1.5px solid var(--rule-bright);vertical-align:bottom}
+td{padding:10px 14px 10px 0;border-bottom:1px solid var(--rule);vertical-align:top;color:var(--ink)}
+td:first-child{font-weight:600;color:var(--ink-bright)}
+th:last-child,td:last-child{padding-right:0}
 td.nw{white-space:nowrap}
+td .tag{font-weight:500}
 
 /* footer */
-.foot{border-top:1px solid var(--rule);padding:var(--space-7) 0 var(--space-7)}
-.foot__brand{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-2) var(--space-3)}
-.foot__brand .wordmark{font-size:18px}
-.foot__attr{color:var(--ink-mute);font-size:13px}
-.foot__meta{display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-5);margin-top:var(--space-3)}
-.foot__closer{margin-top:var(--space-5);font-family:var(--font-italic);font-style:italic;font-size:22px;color:var(--stamp)}
+.foot{border-top:1px solid var(--rule);padding:24px 0 40px;display:flex;flex-wrap:wrap;
+  justify-content:space-between;gap:12px 32px;align-items:baseline;font-size:13.5px;color:var(--ink-mute)}
+.foot__brand{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.foot__brand .wordmark{font-size:15px}
+.foot__meta{display:flex;flex-wrap:wrap;gap:4px 20px;color:var(--ink-dim)}
+.foot__closer{flex-basis:100%;font-family:var(--font-italic);font-style:italic;font-size:18px;color:var(--ink-mute)}
 
-@media (max-width:900px){
-  .doc{grid-template-columns:1fr;gap:0;padding-top:var(--space-6)}
-  .rail{display:none}
-}
 @media (max-width:720px){
-  .shell{padding:0 16px}
-  body{font-size:16px}
-  .chrome{grid-template-columns:auto auto;justify-content:space-between}
-  .chrome__c{display:none}
-  .cover{padding:var(--space-7) 0 var(--space-6)}
-  .cover__title{font-size:clamp(34px,9vw,52px)}
-  .cover__subtitle{font-size:19px}
-  .meta__row{grid-template-columns:1fr;gap:2px}
-  td{font-size:13px}
+  .shell{padding:0 18px}
+  .mast__meta .v{display:none}
+  .head{padding:32px 0 24px}
+  .head__sub{font-size:18px}
+  .facts{grid-template-columns:1fr;gap:10px}
+  .summary{padding:16px 18px}
+  .summary p{font-size:18px}
+  .contents ol{columns:1}
+  .section{padding-top:36px}
+  .section h2{font-size:24px}
+  .point{grid-template-columns:1fr;gap:4px}
+  table{font-size:14px}
 }
 
 @media print{
-  @page{size:Letter;margin:1.3in 1in 1in}
-  :root{
-    /*@PRINT@*/color-scheme:light;
+  @page{size:Letter;margin:0.75in 0.9in 0.8in}
+  :root,:root[data-mode="dark"]{
+    /*@PRINT@*/--accent:var(--stamp-dim);color-scheme:light;
   }
   html,body{background:#fff!important}
-  body{font-size:11pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{font-size:11.5pt;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .shell{max-width:none;padding:0}
-  .cover{padding-top:1.4in;break-after:page;border:0}
-  .chrome{grid-template-columns:auto auto auto;justify-content:space-between}
+  .mast{padding-top:0}
+  .head{padding:22pt 0 16pt}
+  .head h1{font-size:26pt}
+  .head__sub{font-size:13pt}
+  .facts dd{font-size:10.5pt}.facts dt{font-size:9pt}
+  .summary{margin-bottom:18pt;break-inside:avoid}
+  .summary p{font-size:12pt}
+  .contents{display:none}
+  .prose p,.prose ul,.prose ol,.prose h3,.prose h4{max-width:4.8in}
+  .summary{max-width:5.6in}
+  .points{max-width:none}
+  .point dd p,.point dd ul,.point dd ol{max-width:none}
+  .section{padding-top:20pt}
+  .section h2{font-size:16pt;margin-bottom:10pt;break-after:avoid}
+  .prose h3{font-size:12.5pt;margin-top:16pt;break-after:avoid}
+  .prose h4{break-after:avoid}
+  .point{grid-template-columns:1.45in 1fr;gap:14pt;padding:7pt 0;break-inside:avoid}
+  table{font-size:10pt}
+  th{font-size:9pt}
+  td,th{padding-top:5pt;padding-bottom:5pt}
+  .table-wrap{overflow:visible}
   .table-wrap.keep{break-inside:avoid}
-  .doc{display:block;padding:0}
-  .rail{display:none}
-  .prose p,.prose ul,.prose ol{max-width:none}
-  .section{break-before:auto;padding-top:28pt}
-  .section__eyebrow,.section h2,.prose h3,.prose h4{break-after:avoid}
   tr{break-inside:avoid}
   thead{display:table-header-group}
-  .table-wrap{overflow:visible}
-  a{border:0;color:inherit}
-  .foot{break-inside:avoid;break-before:avoid;padding:18pt 0 0}
-  .foot__closer{font-size:16pt}
+  a{text-decoration:none;color:inherit}
+  .foot{break-inside:avoid;padding:14pt 0 0;font-size:9pt}
+  .foot__closer{font-size:13pt}
 }
 """
 
@@ -297,17 +323,50 @@ def split_row(line):
     return [c.strip() for c in re.split(r"(?<!\\)\|", line)]
 
 
+STATUS_WORD = re.compile(r"[A-Z][A-Z\- ]{2,22}")
+LEAD_IN = re.compile(r"\*\*([^*]{2,80}?[.:?])\*\*\s+(.+)")
+
+
+def cell_html(c):
+    """Status words in all caps (VERIFIED, REPORTED, OPEN) render as quiet sentence-case tags:
+    lowercase reads faster than capitals and the tag keeps the column scannable."""
+    if STATUS_WORD.fullmatch(c) and not re.fullmatch(r"[A-Z]{2,4}", c):
+        kind = "verified" if c in ("VERIFIED", "CONFIRMED", "DONE", "SIGNED") else "soft"
+        return f'<span class="tag tag--{kind}">{html.escape(c.capitalize())}</span>'
+    return inline(c)
+
+
+def list_html(lines, i, n):
+    ordered = bool(re.match(r"\s*\d+[.)]\s+", lines[i]))
+    pat = r"\s*\d+[.)]\s+" if ordered else r"\s*[-*+]\s+"
+    items = []
+    while i < n and re.match(pat, lines[i]):
+        items.append(re.sub("^" + pat, "", lines[i])); i += 1
+    tag = "ol" if ordered else "ul"
+    return f"<{tag}>" + "".join(f"<li>{inline(x)}</li>" for x in items) + f"</{tag}>", i
+
+
 def parse_body(md):
-    """Return (lede, blocks html list, toc entries)."""
+    """Return (lede, blocks html list, toc entries).
+    toc entries: (number or label, title html, id)."""
     lines = md.splitlines()
     out, toc = [], []
     lede = None
     i, n = 0, len(lines)
     in_section = False
+    points = []          # open key-point group: list of (label, [html...])
     seen_ids = Counter()
+
+    def flush_points():
+        if points:
+            rows = "".join(f'<div class="point"><dt>{lab}</dt><dd>{"".join(parts)}</dd></div>'
+                           for lab, parts in points)
+            out.append(f'<dl class="points">{rows}</dl>')
+            points.clear()
 
     def close_section():
         nonlocal in_section
+        flush_points()
         if in_section:
             out.append("</section>")
             in_section = False
@@ -319,7 +378,7 @@ def parse_body(md):
             i += 1
             continue
         if s.startswith("# "):
-            # Cover carries the title. A whole-line *description* right under it becomes the lede.
+            # Title lives in the head block. A whole-line *description* under it is the summary.
             i += 1
             while i < n and not lines[i].strip():
                 i += 1
@@ -331,35 +390,40 @@ def parse_body(md):
             close_section()
             head = s[3:].strip()
             head = re.sub(r"^(\d+)\.\s+", r"\1 · ", head)
+            num, lbl = "", ""
             if " · " in head:
                 label, title = head.split(" · ", 1)
-                eb = eyebrow_for(label)
+                if re.fullmatch(r"\d+", label.strip()):
+                    num = str(int(label))
+                else:
+                    lbl = label.strip()
             else:
-                title, eb = head, "SECTION"
+                title = head
             sid = slug(title)
             seen_ids[sid] += 1
             if seen_ids[sid] > 1:
                 sid = f"{sid}-{seen_ids[sid]}"
-            toc.append((eb, inline(title), sid))
+            toc.append((num or lbl, inline(title), sid))
+            mark = (f'<span class="n">{num}</span>' if num else
+                    f'<span class="lbl">{html.escape(lbl)}</span>' if lbl else "")
             out.append(f'<section class="section" id="{sid}">')
-            out.append(f'<span class="section__eyebrow stamp">{html.escape(eb)}</span>')
-            out.append(f"<h2>{inline(title)}</h2>")
-            out.append('<hr class="section__rule">')
+            out.append(f"<h2>{mark}<span>{inline(title)}</span></h2>")
             in_section = True
             i += 1
             continue
         if s.startswith("#### "):
-            out.append(f"<h4>{inline(s[5:])}</h4>"); i += 1; continue
+            flush_points(); out.append(f"<h4>{inline(s[5:])}</h4>"); i += 1; continue
         if s.startswith("### "):
-            out.append(f"<h3>{inline(s[4:])}</h3>"); i += 1; continue
+            flush_points(); out.append(f"<h3>{inline(s[4:])}</h3>"); i += 1; continue
         if s.startswith("|"):
+            flush_points()
             rows = []
             while i < n and lines[i].strip().startswith("|"):
                 rows.append(lines[i]); i += 1
             header = split_row(rows[0])
             body_rows = [split_row(r) for r in rows[1:]
                          if not re.fullmatch(r"\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?", r.strip())]
-            keep = " keep" if len(body_rows) <= 8 else ""
+            keep = " keep" if len(body_rows) <= 5 else ""
             t = [f'<div class="table-wrap{keep}"><table><thead><tr>']
             t += [f"<th>{inline(c)}</th>" for c in header]
             t.append("</tr></thead><tbody>")
@@ -368,27 +432,28 @@ def parse_body(md):
                 cells = []
                 for c in r[:len(header)]:
                     nw = ' class="nw"' if len(c) <= 12 and " " not in c else ""
-                    cells.append(f"<td{nw}>{inline(c)}</td>")
+                    cells.append(f"<td{nw}>{cell_html(c)}</td>")
                 t.append("<tr>" + "".join(cells) + "</tr>")
             t.append("</tbody></table></div>")
             out.append("".join(t))
             continue
-        if re.match(r"[-*+]\s+", s):
-            items = []
-            while i < n and re.match(r"\s*[-*+]\s+", lines[i]):
-                items.append(re.sub(r"^\s*[-*+]\s+", "", lines[i])); i += 1
-            out.append("<ul>" + "".join(f"<li>{inline(x)}</li>" for x in items) + "</ul>")
-            continue
-        if re.match(r"\d+[.)]\s+", s):
-            items = []
-            while i < n and re.match(r"\s*\d+[.)]\s+", lines[i]):
-                items.append(re.sub(r"^\s*\d+[.)]\s+", "", lines[i])); i += 1
-            out.append("<ol>" + "".join(f"<li>{inline(x)}</li>" for x in items) + "</ol>")
+        if re.match(r"[-*+]\s+|\d+[.)]\s+", s):
+            block, i = list_html(lines, i, n)
+            if points:
+                points[-1][1].append(block)   # a list right after a key point belongs to it
+            else:
+                out.append(block)
             continue
         para = []
         while i < n and lines[i].strip() and not re.match(r"\s*(#{1,4} |\||[-*+]\s+|\d+[.)]\s+)", lines[i]):
             para.append(lines[i].strip()); i += 1
-        out.append(f"<p>{inline(' '.join(para))}</p>")
+        text = " ".join(para)
+        m = LEAD_IN.fullmatch(text)
+        if m:
+            points.append((inline(m.group(1).rstrip(".:")), [f"<p>{inline(m.group(2))}</p>"]))
+            continue
+        flush_points()
+        out.append(f"<p>{inline(text)}</p>")
     close_section()
     return lede, out, toc
 
@@ -398,50 +463,50 @@ def wordmark():
     return '<span class="wordmark"><span class="wordmark__c9d">C9D</span> Consulting</span>'
 
 
+def classification_tag(c):
+    kind = "tag--refused" if c == "REFUSED" else "tag--class"
+    return f'<span class="tag {kind}">{html.escape(c.capitalize())}</span>'
+
+
 def render(fm, body_md, artifact=False):
     lede, blocks, toc = parse_body(body_md)
     esc = lambda k: html.escape(fm[k])
-    stamp_cls = "stamp stamp--refused" if fm["classification"] == "REFUSED" else "stamp"
-    mode = fm.get("mode", "dark").lower()
+    mode = fm.get("mode", "document").lower()
     year = date.today().year
     desc = html.escape(fm.get("description") or fm["subtitle"])
 
     toc_html = ""
-    if len(toc) >= 2:
-        toc_html = ('<nav class="toc" aria-label="Contents"><span class="toc__label stamp">Contents</span><ol>'
-                    + "".join(f'<li><a href="#{sid}"><span class="mono">{html.escape(eb)}</span>'
-                              f"<span>{t}</span></a></li>" for eb, t, sid in toc)
+    if len(toc) >= 4:
+        toc_html = ('<nav class="contents" aria-label="Contents"><span class="contents__label">Contents</span><ol>'
+                    + "".join(f'<li><a href="#{sid}"><span class="n">{html.escape(k)}</span>'
+                              f"<span>{t}</span></a></li>" for k, t, sid in toc)
                     + "</ol></nav>")
+    summary = (f'<aside class="summary" aria-label="Summary"><span class="summary__label">Summary</span>'
+               f"<p>{lede}</p></aside>") if lede else ""
 
     page = f"""<div class="page">
 <div class="shell">
-<header class="chrome" aria-label="Document chrome">
-  <span class="chrome__l mono">{esc('file_id')}</span>
-  <span class="chrome__c {stamp_cls}">{esc('classification')}</span>
-  <span class="chrome__r mono">§ {esc('section_marker')} · {esc('version')}</span>
+<header class="mast">
+  {wordmark()}
+  <span class="mast__meta"><span class="v">{esc('version')}</span>{classification_tag(fm['classification'])}</span>
 </header>
-<section class="cover" aria-label="Cover">
-  <div class="cover__eyebrow"><span class="{stamp_cls}">{esc('classification')}</span></div>
-  <h1 class="cover__title">{esc('title')}</h1>
-  <hr class="cover__rule">
-  <p class="cover__subtitle">{inline(fm['subtitle'])}</p>
-  <dl class="meta">
-    <div class="meta__row"><dt>Prepared for</dt><dd>{esc('prepared_for')}</dd></div>
-    <div class="meta__row"><dt>Prepared by</dt><dd>{esc('prepared_by')}</dd></div>
-    <div class="meta__row"><dt>Version</dt><dd class="mono">{esc('version')}</dd></div>
-    <div class="meta__row"><dt>File</dt><dd class="mono">{esc('file_id')}</dd></div>
+<section class="head" aria-label="Title">
+  <h1>{esc('title')}</h1>
+  <p class="head__sub">{inline(fm['subtitle'])}</p>
+  <dl class="facts">
+    <div><dt>Prepared for</dt><dd>{esc('prepared_for')}</dd></div>
+    <div><dt>Prepared by</dt><dd>{esc('prepared_by')}</dd></div>
+    <div><dt>Version</dt><dd>{esc('version')}</dd></div>
   </dl>
 </section>
-<div class="doc">
-  <aside class="rail">{toc_html}</aside>
-  <main class="prose">
-{('<p class="lede">' + lede + '</p>') if lede else ''}
+{summary}
+{toc_html}
+<main class="prose">
 {chr(10).join(blocks)}
-  </main>
-</div>
+</main>
 <footer class="foot">
-  <div class="foot__brand">{wordmark()}<span class="foot__attr">{html.escape(BRAND["attribution"])}</span></div>
-  <div class="foot__meta"><span class="mono">c9d.consulting</span><span class="mono">© {year} C9D Consulting LLC</span><span class="mono">{esc('file_id')} · {esc('version')}</span></div>
+  <div class="foot__brand">{wordmark()}<span>{html.escape(BRAND["attribution"])}</span></div>
+  <div class="foot__meta"><span>c9d.consulting</span><span>{esc('file_id')} · {esc('version')}</span><span>© {year} C9D Consulting LLC</span></div>
   <div class="foot__closer">{html.escape(BRAND["closing"])}</div>
 </footer>
 </div>
@@ -451,16 +516,15 @@ def render(fm, body_md, artifact=False):
     fonts = ('<link rel="preconnect" href="https://fonts.googleapis.com">\n'
              '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
              f'<link rel="stylesheet" href="{html.escape(FONTS_HREF)}">')
-    mode_script = ('<script>document.documentElement.setAttribute("data-mode","light")</script>'
-                   if mode == "light" else "")
+    mode_script = ('<script>document.documentElement.setAttribute("data-mode","dark")</script>'
+                   if mode == "dark" else "")
     head_bits = (f"<title>{html.escape(title)}</title>\n"
                  f'<meta name="description" content="{desc}">\n'
                  f'<meta name="generator" content="c9d_html_build {VERSION}">\n'
                  f"{fonts}\n<style>{render_css()}</style>")
     if artifact:
-        # Artifact tool wraps the skeleton; no doctype/html/head/body here.
         return f"{head_bits}\n{mode_script}\n{page}\n"
-    root_attr = ' data-mode="light"' if mode == "light" else ""
+    root_attr = ' data-mode="dark"' if mode == "dark" else ""
     return f"""<!doctype html>
 <html lang="en"{root_attr}>
 <head>

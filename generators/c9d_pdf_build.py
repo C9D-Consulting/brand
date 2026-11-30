@@ -2,10 +2,14 @@
 """c9d_pdf_build.py: build a C9D Consulting branded PDF (The Dossier) from a markdown
 source with YAML front matter. Same source dialect and front matter as c9d_docx_build.py.
 
-Usage:  python3 c9d_pdf_build.py source.md out.pdf [--mode screen|print] [--verify]
-Modes:  screen  The Dossier dark ground, for PDFs read on screen (default).
-        print   Light-mode tokens on white paper, for anything printed, signed or bound.
-        Both: US Letter, 1.0in / 1.5in margins, 5.5in text block, 13.5pt body.
+Usage:  python3 c9d_pdf_build.py source.md out.pdf [--mode document|screen|print] [--verify]
+Modes:  document  Brand v3.0 document mode (default): the same page c9d_html_build.py makes,
+                  set for Letter paper. Dark ink on white, 11pt body, summary first, sentence-
+                  case headings, running header and page numbers. Use for briefs, memos,
+                  reports, RFQs and proposals. See references/document-system.md.
+        screen    Legacy v2.3 Dossier dark ground. Keep only for pieces that are meant to be
+                  dark (a leave-behind that matches the site); not for anything read at length.
+        print     Legacy v2.3 light-mode layout on white paper.
 Tokens: palettes, the attribution line, the measure and the typeface names are read from
         the brand repo's tokens.json (--tokens PATH, $C9D_TOKENS, ./tokens.json beside this
         script, or fetched from github.com/C9D-Consulting/brand). Nothing is compiled in.
@@ -23,7 +27,7 @@ which render in stamp amber.
 """
 import re, sys, os, html, shutil, subprocess, statistics, collections
 
-VERSION = "1.3"
+VERSION = "2.0"
 
 # ---- tokens: read from the brand repo's tokens.json, never compiled in -------------------
 # Resolution order: --tokens PATH, $C9D_TOKENS, the repo copy when this script runs from the
@@ -434,12 +438,44 @@ def verify(pdf, body):
     print("VERIFY", "PASS" if ok else "FAIL")
     return ok
 
+# ---- document mode (v3.0): one design language shared with c9d_html_build.py -----------
+def document_html(src, meta, tokens_path=None):
+    """Render the page with c9d_html_build.py, swap the web-font link for the embedded local
+    faces, and add Letter page furniture: a running header and page numbers."""
+    sys.path.insert(0, HERE)
+    import c9d_html_build as H
+    H.load_tokens(tokens_path or BRAND["source"])
+    fm, body = H.parse_front_matter(open(src, encoding="utf8").read())
+    page = H.render(fm, body)
+    page = re.sub(r'<link rel="(preconnect|stylesheet)"[^>]*>\n?', "", page)
+    d = H.BRAND["document"]
+    faces = "\n".join(
+        f'@font-face {{ font-family: "{fam}"; font-weight: {w}; font-style: {st}; '
+        f'src: url("file://{os.path.join(FONT_DIR, f)}"); }}'
+        for (fam, w, st), f in FONT_FILES.items())
+    q = lambda v: '"' + v.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    furniture = f"""{faces}
+@page {{ size: letter; margin: 0.85in 0.9in 0.85in;
+  @top-left {{ content: {q(meta.get('title', ''))}; font: 500 8.5pt "Inter Tight"; color: {d['ink-dim']};
+    vertical-align: bottom; padding-bottom: 8pt; }}
+  @top-right {{ content: {q(meta.get('classification', '').capitalize())}; font: 600 8.5pt "Inter Tight";
+    color: {d['stamp']}; vertical-align: bottom; padding-bottom: 8pt; }}
+  @bottom-left {{ content: "C9D Consulting  ·  " {q(BRAND['attribution'])}; font: 400 8.5pt "Inter Tight";
+    color: {d['ink-dim']}; vertical-align: top; padding-top: 8pt; }}
+  @bottom-right {{ content: {q(meta.get('file_id', '') + '  ·  ')} counter(page) " of " counter(pages);
+    font: 400 8.5pt "Inter Tight"; color: {d['ink-dim']}; vertical-align: top; padding-top: 8pt; }} }}
+@page :first {{ @top-left {{ content: none; }} @top-right {{ content: none; }} }}
+.tag{{ border-color:{d['rule']}; }}
+.tag--class{{ border-color:{d['stamp']}; }}
+"""
+    return page.replace("</style>", furniture + "</style>", 1)
+
 # ---- main ---------------------------------------------------------------------------------
 def main():
     import argparse
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("source"); ap.add_argument("out")
-    ap.add_argument("--mode", choices=["screen", "print"], default="screen")
+    ap.add_argument("--mode", choices=["document", "screen", "print"], default="document")
     ap.add_argument("--tokens", help="path to tokens.json (default: beside the script, else fetched from the brand repo)")
     ap.add_argument("--refresh-tokens", action="store_true", help="re-fetch tokens.json from the brand repo")
     ap.add_argument("--verify", action="store_true", help="fonts, measure, parity report")
@@ -455,7 +491,8 @@ def main():
         print("lint:", issue, file=sys.stderr)
     os.makedirs(FONT_DIR, exist_ok=True)
     ensure_fonts()
-    doc = build_html(meta, parse_blocks(body), mode)
+    doc = (document_html(src, meta, a.tokens) if mode == "document"
+           else build_html(meta, parse_blocks(body), mode))
     if "--html" in flags:
         open(out + ".html", "w", encoding="utf8").write(doc)
     import logging; logging.getLogger("weasyprint").setLevel(logging.ERROR)
