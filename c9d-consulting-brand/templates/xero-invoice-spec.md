@@ -29,22 +29,29 @@ faces, change `FACE` in the generator and rebuild.
 
 ## Layout
 
-US Letter, 0.9in side margins, one page for a typical invoice. Light-mode tokens from
-`assets/tokens.json`. Top to bottom:
+US Letter, 0.9in side margins, one page for a typical invoice. Document mode (v3.0): the
+`color.document` tokens from `assets/tokens.json` on a white page, sentence-case labels in the sans
+face at bold weight, mono for identifiers only (invoice number, reference), no letterspaced capitals.
+Top to bottom:
 
-1. Chrome row: `FILE` and the invoice number, `CLIENT CONFIDENTIAL` in stamp, `§ INVOICE`, hairline.
-2. Masthead: the horizontal light wordmark (cropped to its ink and flattened onto white, because
-   Xero rasterises images and mishandles transparency) and the title "Invoice".
-3. Parties: Billed to, From, and the invoice facts (number, issued, due, reference).
-4. Amount-due band: bg-2 fill with a stamp rule above, amount due in display size, due date and the
-   payment-reference instruction. An accounts-payable reader sees what to pay and by when first.
-5. Line items: repeating header row; description in ink bright with any second line of the Xero
-   description in ink mute; quantity, rate and amount right-aligned.
+1. Masthead line: the horizontal light wordmark (cropped to its ink and flattened onto white, because
+   Xero rasterises images and mishandles transparency) on the left; the invoice number in mono and
+   "Client confidential" in stamp on the right; hairline below.
+2. Title: "Invoice", bold, ink bright.
+3. Parties: Billed to, From (with the EIN line), and the invoice facts (number, issued, due, reference).
+4. Amount-due panel: the summary panel of document mode, bg-2 fill with a stamp-dim bar on the left,
+   amount due in display size, due date and the payment-reference instruction. An accounts-payable
+   reader sees what to pay and by when first.
+5. Line items: quiet header (sentence case, ink mute, rule-bright underline); description in bold ink
+   bright with any second line of the Xero description in ink mute; quantity, rate and amount
+   right-aligned.
 6. Settlement: remittance details on the left (static, filled once in Word before upload), totals on
    the right with Amount due on the last row under a heavy rule. One table, so they stay together.
-7. Terms: payment reference instruction, the CSA and SOW, the late charge "set out in that
-   agreement" (the theme never restates a number the CSA governs).
-8. Closing signature, then the attribution footer on every page.
+7. Terms: payment reference instruction, then a client-neutral line: invoiced under the agreement
+   and the work order or statement of work named in the reference line, whose payment terms govern.
+   The theme names no agreement type and restates no payment term, so one theme serves clients on a
+   C9D Consulting CSA and SOW and clients on their own agreement.
+8. Closing line in italic sentence case, then the attribution footer on every page.
 
 ## Merge fields
 
@@ -79,7 +86,7 @@ never type over a field.
 
 ## Before upload
 
-Fill the bracketed remittance placeholders (bank, routing numbers, account, billing email) in Word.
-They are deliberately not in the generator, so no account details live in this repository. Then in
+Fill the bracketed placeholders (EIN, bank, routing numbers, account, billing email) in Word.
+They are deliberately not in the generator, so no tax or account identifiers live in this repository. Then in
 Xero: Settings, Invoice settings, New Branding Theme, Custom .docx, upload, and preview a draft
 invoice before setting the theme as default.

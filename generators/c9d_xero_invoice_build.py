@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """c9d_xero_invoice_build.py: the C9D Consulting invoice, built as a Xero custom .docx
-branding theme (The Dossier, print mode). Spec: c9d-consulting-brand/templates/xero-invoice-spec.md.
+branding theme (The Dossier, document mode v3.0). Spec: c9d-consulting-brand/templates/xero-invoice-spec.md.
 
 Usage:
   python3 generators/c9d_xero_invoice_build.py template out.docx   # Xero merge fields, for upload
@@ -29,8 +29,24 @@ from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
 
-b.load_tokens(os.path.join(BRAND_REPO, "c9d-consulting-brand", "assets", "tokens.json"))
+TOKENS = os.path.join(BRAND_REPO, "c9d-consulting-brand", "assets", "tokens.json")
+b.load_tokens(TOKENS)
 C, BRAND = b.C, b.BRAND
+
+
+def use_document_palette():
+    """Document mode (v3.0): the invoice is read at length on paper and screen, so it takes
+    color.document from tokens.json, not the older light map the Word build uses."""
+    import json
+    c = json.load(open(TOKENS, encoding="utf8"))["color"]["document"]
+    v = lambda grp, k: c[grp][k]["value"].lstrip("#").lower()
+    C.update(ink_bright=v("ink", "ink-bright"), ink=v("ink", "ink"), ink_mute=v("ink", "ink-mute"),
+             ink_dim=v("ink", "ink-dim"), stamp=v("signal", "stamp"), stamp_dim=v("signal", "stamp-dim"),
+             rule=v("rule", "rule"), rule_bright=v("rule", "rule-bright"),
+             bg2=v("ground", "bg-2"), bg3=v("ground", "bg-3"), classified=v("crit", "classified"))
+
+
+use_document_palette()
 
 FACE = dict(sans="Arial", mono="Courier New")
 LOGO_SRC = os.path.join(BRAND_REPO, "c9d-consulting-brand", "assets", "logos",
@@ -56,7 +72,7 @@ SAMPLE = {
     "InvoiceNumber": "INV-0001",
     "InvoiceDate": "Nov 2, 2026",
     "DueDate": "Nov 17, 2026",
-    "Reference": "ENG-2026-001 · SOW-RT-01 · PO 44817",
+    "Reference": "ENG-2026-001 · Work Order 1 · PO 44817",
     "ContactName": "Northwind Holdings, Inc.",
     "PostalAddress": "Attn: Accounts Payable\n500 Main Street, Suite 1200\nDallas, TX 75201",
     "OrganisationName": "C9D Consulting LLC",
@@ -73,9 +89,8 @@ SAMPLE = {
     "LineAmount": "38,850.00",
 }
 SAMPLE_LINES = [
-    ("Retainer delivery team, November 2026\nSOW-RT-01, period of Nov 1 to Nov 30, in advance", "1.00", "37,000.00", "37,000.00"),
-    ("Technology and administrative fee (5%)\nCSA 4.03", "1.00", "1,850.00", "1,850.00"),
-    ("Third-party costs at cost, no markup\nCSA 4.04, receipts attached", "1.00", "0.00", "0.00"),
+    ("Advisory, November 2026\nWork Order 1, period of Nov 1 to Nov 30", "1.00", "30,000.00", "30,000.00"),
+    ("Platform readiness review\nWork Order 1, deliverable 2", "1.00", "8,850.00", "8,850.00"),
 ]
 
 DATE = r'\@ "MMM d, yyyy"'
@@ -198,45 +213,43 @@ class Inv:
     def first_para(cell):
         return cell.paragraphs[0]
 
-    def label(self, p, text, color=None):
-        self.run(p, text, 7.5, color or C["stamp"], mono=True, caps=True, spacing=0.12)
+    def label(self, p, text, color=None, size=8.5):
+        """v3.0: labels are sentence case in the sans face, weight standing in for Inter Tight 600.
+        No letterspaced mono capitals."""
+        self.run(p, text, size, color or C["ink_mute"], bold=True)
+
+    @staticmethod
+    def cell_left_bar(cell, color, sz=32):
+        """Left accent bar, the summary panel's mark (stamp-dim is for non-text marks only)."""
+        e = cell._tc.tcPr.find(qn("w:tcBorders")).find(qn("w:left"))
+        e.set(qn("w:val"), "single"); e.set(qn("w:sz"), str(sz)); e.set(qn("w:color"), color); e.set(qn("w:space"), "0")
 
     # ---- sections --------------------------------------------------------------------
     def chrome(self):
-        t = self.table(1, [2.4, 2.3, 2.0])
-        b.table_zero_margins(t)
-        c0, c1, c2 = t.rows[0].cells
-        p = self.first_para(c0); b.para_format(p, line=1.0)
-        self.run(p, "FILE ", 7.5, C["ink_dim"], mono=True, spacing=0.08)
-        self.field(p, "InvoiceNumber", size=7.5, color=C["ink"], mono=True)
-        p = self.first_para(c1); b.para_format(p, line=1.0, align=WD_ALIGN_PARAGRAPH.CENTER)
-        self.run(p, "CLIENT CONFIDENTIAL", 7.5, C["stamp"], mono=True, spacing=0.12)
-        p = self.first_para(c2); b.para_format(p, line=1.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
-        self.run(p, "§ INVOICE", 7.5, C["ink_dim"], mono=True, spacing=0.08)
-        for c in (c0, c1, c2):
-            b.cell_borders(c, bottom=(C["rule_bright"], 4))
-            b.cell_margins(c, top=0, bottom=70, left=0, right=0)
-
-    def masthead(self):
-        t = self.table(1, [3.5, 3.2])
+        """v3.0 masthead: one quiet line. Wordmark left; invoice number (an identifier, so mono)
+        and the classification in sentence case on the right; a hairline below."""
+        t = self.table(1, [3.4, 3.3])
         b.table_zero_margins(t)
         c0, c1 = t.rows[0].cells
         for c in (c0, c1):
-            b.cell_margins(c, top=0, bottom=0, left=0, right=0)
-        p = self.first_para(c0); b.para_format(p, before=16, after=2, line=1.0)
-        p.add_run().add_picture(LOGO, width=Inches(2.1))
+            b.cell_borders(c, bottom=(C["rule"], 4))
+            b.cell_margins(c, top=0, bottom=110, left=0, right=0)
+            b.cell_valign(c, "bottom")
+        p = self.first_para(c0); b.para_format(p, line=1.0)
+        p.add_run().add_picture(LOGO, width=Inches(1.7))
         for inl in p._p.iter(qn("wp:inline")):
             for a in ("distT", "distB", "distL", "distR"):
                 inl.set(a, "0")
-        b.cell_valign(c0, "bottom")
-        p = self.first_para(c1); b.para_format(p, before=12, after=0, line=1.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
-        self.run(p, "Invoice", 28, C["ink_bright"], spacing=-0.03)
-        b.cell_valign(c1, "bottom")
+        p = self.first_para(c1); b.para_format(p, line=1.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
+        self.field(p, "InvoiceNumber", size=8.5, color=C["ink_dim"], mono=True)
+        self.run(p, "    ", 8.5)
+        self.run(p, "Client confidential", 8.5, C["stamp"], bold=True)
+
+    def masthead(self):
+        p = self.para(before=22, after=14, line=1.0)
+        self.run(p, "Invoice", 26, C["ink_bright"], bold=True, spacing=-0.02)
 
     def parties(self):
-        p = self.para(before=0, after=0, line=1.0)
-        b.add_bottom_border(p, C["rule"], sz=4, space=1)
-        p.paragraph_format.space_after = Pt(12)
         widths = [2.45, 2.15, 2.1]
         t = self.table(1, widths)
         b.table_zero_margins(t)
@@ -255,6 +268,11 @@ class Inv:
         self.field(p, "OrganisationPostalAddress", size=9, color=C["ink_mute"])
         p = c1.add_paragraph(); b.para_format(p, line=1.3)
         self.run(p, "c9d.consulting", 9, C["stamp"])
+        # Tax ID: filled once in Word before upload, like the remittance details, so no
+        # identifier lives in this repository.
+        p = c1.add_paragraph(); b.para_format(p, before=3, line=1.3)
+        self.run(p, "EIN ", 9, C["ink_mute"])
+        self.run(p, "[EIN]", 9, C["stamp"])
         # Invoice facts
         rows = [("Invoice no.", "InvoiceNumber", "", True),
                 ("Issued", "InvoiceDate", DATE, False),
@@ -263,7 +281,7 @@ class Inv:
         for i, (lab, name, sw, mono) in enumerate(rows):
             p = self.first_para(c2) if i == 0 else c2.add_paragraph()
             b.para_format(p, after=0 if i < 3 else 0, line=1.0)
-            self.label(p, lab, C["ink_dim"])
+            self.label(p, lab)
             p = c2.add_paragraph(); b.para_format(p, after=4, line=1.15)
             self.field(p, name, sw, size=9.5 if not mono else 9.5,
                        color=C["ink_bright"], mono=mono, bold=(name == "DueDate"))
@@ -280,22 +298,23 @@ class Inv:
         c0, c1 = t.rows[0].cells
         for c in (c0, c1):
             b.cell_shade(c, C["bg2"])
-            b.cell_borders(c, top=(C["stamp"], 12))
+            b.cell_borders(c)
+        self.cell_left_bar(c0, C["stamp_dim"])
         self.cell_pad(c0, top=120, bottom=120, left=200, right=PAD)
         self.cell_pad(c1, top=120, bottom=120, left=PAD, right=200)
         b.cell_valign(c0, "center"); b.cell_valign(c1, "center")
         p = self.first_para(c0); b.para_format(p, after=4, line=1.0)
-        self.label(p, "Amount due · USD")
+        self.label(p, "Amount due (USD)", C["stamp"], size=9)
         p = c0.add_paragraph(); b.para_format(p, line=1.0)
-        self.run(p, "$", 24, C["stamp"], spacing=-0.02)
-        self.field(p, "AmountDue", MONEY, size=24, color=C["ink_bright"])
+        self.run(p, "$", 24, C["ink_bright"], bold=True, spacing=-0.02)
+        self.field(p, "AmountDue", MONEY, size=24, color=C["ink_bright"], bold=True)
         p = self.first_para(c1); b.para_format(p, after=4, line=1.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
-        self.label(p, "Payment due", C["ink_dim"])
+        self.label(p, "Payment due", size=9)
         p = c1.add_paragraph(); b.para_format(p, line=1.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
         self.field(p, "DueDate", DATE, size=14, color=C["ink_bright"])
         p = c1.add_paragraph(); b.para_format(p, before=4, line=1.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
-        self.run(p, "ACH preferred · quote ", 8, C["ink_mute"])
-        self.field(p, "InvoiceNumber", size=8, color=C["ink_mute"], mono=True)
+        self.run(p, "ACH preferred. Quote ", 8.5, C["ink_mute"])
+        self.field(p, "InvoiceNumber", size=8.5, color=C["ink_bright"], mono=True)
         b.row_no_split(t.rows[0])
 
     def line_items(self):
@@ -304,20 +323,15 @@ class Inv:
         n = 1 if self.mode == "template" else len(SAMPLE_LINES)
         t = self.table(1 + n, widths)
         self.align_fill(t)
-        heads = ["Description", "Qty / hrs", "Rate", "Amount"]
+        heads = ["Description", "Qty", "Rate", "Amount"]
         for i, h in enumerate(heads):
             c = t.rows[0].cells[i]
-            b.cell_shade(c, C["bg2"])
-            b.cell_borders(c, bottom=(C["rule_bright"], 4))
-            # paint the vertical seams in the fill colour so no hairline gap shows between cells
-            for side in ("left", "right"):
-                e = c._tc.tcPr.find(qn("w:tcBorders")).find(qn("w:" + side))
-                e.set(qn("w:val"), "single"); e.set(qn("w:sz"), "2"); e.set(qn("w:color"), C["bg2"]); e.set(qn("w:space"), "0")
-            self.cell_pad(c, top=80, bottom=60)
-            b.cell_valign(c, "center")
+            b.cell_borders(c, bottom=(C["rule_bright"], 8))
+            self.cell_pad(c, top=60, bottom=60)
+            b.cell_valign(c, "bottom")
             p = self.first_para(c)
             b.para_format(p, line=1.0, align=None if i == 0 else WD_ALIGN_PARAGRAPH.RIGHT)
-            self.run(p, h.upper(), 7.5, C["ink_mute"], mono=True, spacing=0.1)
+            self.label(p, h)
         b.row_no_split(t.rows[0], header=True)
         rows = SAMPLE_LINES if self.mode == "sample" else [None]
         for ri, data in enumerate(rows, start=1):
@@ -331,7 +345,7 @@ class Inv:
                 if data is not None:
                     if i == 0:
                         first, *rest = data[0].split("\n")
-                        self.run(p, first, 9.5, C["ink_bright"])
+                        self.run(p, first, 9.5, C["ink_bright"], bold=True)
                         for ln in rest:
                             r = self.run(p, "", 9.5); r.add_break()
                             self.run(p, ln, 8.5, C["ink_mute"])
@@ -341,7 +355,7 @@ class Inv:
                 else:
                     if i == 0:
                         self.raw_field(p, "TableStart:LineItem", 9.5)
-                        self.field(p, "Description", size=9.5, color=C["ink_bright"])
+                        self.field(p, "Description", size=9.5, color=C["ink_bright"], bold=True)
                     elif i == 1:
                         self.field(p, "Quantity", QTY, size=9.5)
                     elif i == 2:
@@ -355,7 +369,7 @@ class Inv:
         """Settlement block: remittance details on the left, totals on the right, one table
         so the two stay together and the page holds everything on one sheet."""
         widths = [1.15, 2.0, 0.55, 1.9, 1.1]
-        bank = [(None, "How to pay \u00b7 ACH or wire"),
+        bank = [(None, "How to pay: ACH or wire"),
                 ("Beneficiary", "C9D Consulting LLC"),
                 ("Bank", "[Bank name]"),
                 ("Routing (ACH)", "[ACH routing number]"),
@@ -387,7 +401,7 @@ class Inv:
             k, v = bank[ri]
             if k is None:
                 p = self.first_para(c[0]); b.para_format(p, line=1.0)
-                self.label(p, v)
+                self.label(p, v, C["stamp"], size=9)
                 c[0].merge(c[1])
             else:
                 for cell in (c[0], c[1]):
@@ -411,7 +425,7 @@ class Inv:
                         b.cell_borders(cell, top=(C["rule"], 4))
                 p = self.first_para(c[3]); b.para_format(p, line=1.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
                 if strong:
-                    self.run(p, lab.upper(), 8, C["stamp"], mono=True, spacing=0.1)
+                    self.run(p, lab, 9, C["ink_bright"], bold=True)
                 else:
                     self.run(p, lab, 9, C["ink_mute"])
                 p = self.first_para(c[4]); b.para_format(p, line=1.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
@@ -422,20 +436,23 @@ class Inv:
                     pp.paragraph_format.keep_with_next = ri < len(bank) - 1
 
     def terms(self):
+        """Client-neutral: the governing agreement differs by client (a CSA and SOW, or a
+        client's own agreement and work order), so the theme names neither and never restates
+        a payment term the agreement governs."""
         p = self.para(before=14, after=4, line=1.0, keep_next=True)
-        self.label(p, "Terms")
+        self.label(p, "Terms", size=9)
         p = self.para(after=0, line=1.4)
         self.run(p, "Payment is due by the date above. Quote the invoice number as the payment reference so it "
-                    "reconciles on arrival. Invoiced under the Consulting Services Agreement and the Statement of "
-                    "Work named in the reference line; balances unpaid after the due date carry the late charge set "
-                    "out in that agreement. Billing questions: ", 8.5, C["ink"])
+                    "reconciles on arrival. Invoiced under the agreement and the work order or statement of work "
+                    "named in the reference line, whose payment terms govern. Billing questions: ", 8.5, C["ink"])
         self.run(p, "[billing email]", 8.5, C["stamp"])
         self.run(p, ".", 8.5, C["ink"])
 
     def closing(self):
         p = self.para(before=14, after=0, line=1.0)
         b.add_top_border(p, C["rule"], sz=4, space=6)
-        self.run(p, "→ " + BRAND["closing"].rstrip(".").upper(), 8, C["stamp"], mono=True, bold=True, spacing=0.18)
+        # v3.0 footer closer: the closing line in sentence case and italic, not tracked caps
+        self.run(p, BRAND["closing"], 10, C["ink_mute"]).italic = True
         p.paragraph_format.keep_with_next = False
 
     def footer(self):
@@ -453,12 +470,12 @@ class Inv:
             b.cell_borders(c, top=(C["rule"], 4))
             b.cell_margins(c, top=70, bottom=0, left=0, right=0)
         p = c0.paragraphs[0]; b.para_format(p, line=1.0)
-        self.run(p, "C9D", 8, C["stamp"])
-        self.run(p, " Consulting", 8, C["ink_bright"])
+        self.run(p, "C9D", 8.5, C["stamp"], bold=True)
+        self.run(p, " Consulting", 8.5, C["ink_bright"], bold=True)
         p = c1.paragraphs[0]; b.para_format(p, line=1.0, align=WD_ALIGN_PARAGRAPH.CENTER)
-        self.run(p, BRAND["attribution"] + ".", 8, C["ink_mute"])
+        self.run(p, BRAND["attribution"], 8, C["ink_mute"])
         p = c2.paragraphs[0]; b.para_format(p, line=1.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
-        self.run(p, "c9d.consulting", 7.5, C["ink_dim"], mono=True, spacing=0.04)
+        self.run(p, "c9d.consulting", 8, C["ink_dim"])
         tail = f.add_paragraph(); b.para_format(tail, line=0.5)
 
     def build(self, out):
