@@ -71,22 +71,27 @@ PAD = 144                  # 0.1in cell side padding, as the brand build
 SAMPLE = {
     "InvoiceNumber": "INV-0001",
     "InvoiceDate": "Nov 2, 2026",
-    "DueDate": "Nov 17, 2026",
+    "InvoiceDueDate": "Nov 17, 2026",
     "Reference": "ENG-2026-001 · Work Order 1 · PO 44817",
     "ContactName": "Northwind Holdings, Inc.",
-    "PostalAddress": "Attn: Accounts Payable\n500 Main Street, Suite 1200\nDallas, TX 75201",
+    "ContactPostalAddress": "Attn: Accounts Payable\n500 Main Street, Suite 1200\nDallas, TX 75201",
     "OrganisationName": "C9D Consulting LLC",
     "OrganisationPostalAddress": "Dallas, TX",
-    "SubTotal": "38,850.00",
+    "OrganisationTaxDisplayName": "EIN",
+    "OrganisationTaxDisplayNumber": "00-0000000",
+    "InvoiceCurrency": "USD",
+    "InvoiceSubTotal": "38,850.00",
+    "TaxCode": "Tax Exempt",
     "TaxTotal": "0.00",
-    "Total": "38,850.00",
-    "AmountPaid": "0.00",
-    "AmountDue": "38,850.00",
+    "InvoiceTotal": "38,850.00",
+    "InvoiceTotalNetPayments": "0.00",
+    "InvoiceAmountDue": "38,850.00",
+    "PaymentMessageAndUrl": "",
     # results shown for the single line-item row in the unmerged template
     "Description": "Retainer delivery team, November 2026",
     "Quantity": "1.00",
-    "UnitAmount": "38,850.00",
-    "LineAmount": "38,850.00",
+    "TaxInclusiveUnitAmount": "38,850.00",
+    "TaxInclusiveLineAmount": "38,850.00",
 }
 SAMPLE_LINES = [
     ("Advisory, November 2026\nWork Order 1, period of Nov 1 to Nov 30", "1.00", "30,000.00", "30,000.00"),
@@ -94,8 +99,10 @@ SAMPLE_LINES = [
 ]
 
 DATE = r'\@ "MMM d, yyyy"'
-MONEY = r'\# "#,##0.00"'
-QTY = r'\# "#,##0.00"'
+# Field names and switches follow Xero's own starter template
+# (DOCX-invoice-template-tax-inclusive-NZ.docx), the reference for every name used here.
+MONEY = r'\# "#,##0.00;(#,##0.00)"'
+QTY = r'\# "#,##0.00##"'
 
 
 class Inv:
@@ -246,7 +253,7 @@ class Inv:
         self.run(p, "Client confidential", 8.5, C["stamp"], bold=True)
 
     def masthead(self):
-        p = self.para(before=22, after=14, line=1.0)
+        p = self.para(before=12, after=10, line=1.0)
         self.run(p, "Invoice", 26, C["ink_bright"], bold=True, spacing=-0.02)
 
     def parties(self):
@@ -259,7 +266,7 @@ class Inv:
         p = c0.add_paragraph(); b.para_format(p, after=1, line=1.3)
         self.field(p, "ContactName", size=10, color=C["ink_bright"], bold=True)
         p = c0.add_paragraph(); b.para_format(p, line=1.3)
-        self.field(p, "PostalAddress", size=9, color=C["ink_mute"])
+        self.field(p, "ContactPostalAddress", size=9, color=C["ink_mute"])
         # From
         p = self.first_para(c1); b.para_format(p, after=3, line=1.0); self.label(p, "From")
         p = c1.add_paragraph(); b.para_format(p, after=1, line=1.3)
@@ -268,15 +275,16 @@ class Inv:
         self.field(p, "OrganisationPostalAddress", size=9, color=C["ink_mute"])
         p = c1.add_paragraph(); b.para_format(p, line=1.3)
         self.run(p, "c9d.consulting", 9, C["stamp"])
-        # Tax ID: filled once in Word before upload, like the remittance details, so no
-        # identifier lives in this repository.
+        # Tax ID: Xero fills both from Settings, Organisation details (tax display name and
+        # number), so no identifier lives in this file or this repository.
         p = c1.add_paragraph(); b.para_format(p, before=3, line=1.3)
-        self.run(p, "EIN ", 9, C["ink_mute"])
-        self.run(p, "[EIN]", 9, C["stamp"])
+        self.field(p, "OrganisationTaxDisplayName", size=9, color=C["ink_mute"])
+        self.run(p, " ", 9)
+        self.field(p, "OrganisationTaxDisplayNumber", size=9, color=C["ink_bright"], mono=True)
         # Invoice facts
         rows = [("Invoice no.", "InvoiceNumber", "", True),
                 ("Issued", "InvoiceDate", DATE, False),
-                ("Due", "DueDate", DATE, False),
+                ("Due", "InvoiceDueDate", DATE, False),
                 ("Reference", "Reference", "", False)]
         for i, (lab, name, sw, mono) in enumerate(rows):
             p = self.first_para(c2) if i == 0 else c2.add_paragraph()
@@ -284,7 +292,7 @@ class Inv:
             self.label(p, lab)
             p = c2.add_paragraph(); b.para_format(p, after=4, line=1.15)
             self.field(p, name, sw, size=9.5 if not mono else 9.5,
-                       color=C["ink_bright"], mono=mono, bold=(name == "DueDate"))
+                       color=C["ink_bright"], mono=mono, bold=(name == "InvoiceDueDate"))
         for c in (c0, c1, c2):
             b.cell_valign(c, "top")
         b.cell_margins(c0, top=0, bottom=0, left=0, right=PAD)
@@ -292,7 +300,7 @@ class Inv:
         b.cell_margins(c2, top=0, bottom=0, left=PAD, right=0)
 
     def amount_band(self):
-        p = self.para(after=8, line=1.0)
+        p = self.para(after=2, line=0.6)
         t = self.table(1, [3.35, 3.35])
         self.align_fill(t, 200)
         c0, c1 = t.rows[0].cells
@@ -300,25 +308,27 @@ class Inv:
             b.cell_shade(c, C["bg2"])
             b.cell_borders(c)
         self.cell_left_bar(c0, C["stamp_dim"])
-        self.cell_pad(c0, top=120, bottom=120, left=200, right=PAD)
-        self.cell_pad(c1, top=120, bottom=120, left=PAD, right=200)
+        self.cell_pad(c0, top=100, bottom=100, left=200, right=PAD)
+        self.cell_pad(c1, top=100, bottom=100, left=PAD, right=200)
         b.cell_valign(c0, "center"); b.cell_valign(c1, "center")
         p = self.first_para(c0); b.para_format(p, after=4, line=1.0)
-        self.label(p, "Amount due (USD)", C["stamp"], size=9)
+        self.label(p, "Amount due (", C["stamp"], size=9)
+        self.field(p, "InvoiceCurrency", size=9, color=C["stamp"], bold=True)
+        self.label(p, ")", C["stamp"], size=9)
         p = c0.add_paragraph(); b.para_format(p, line=1.0)
         self.run(p, "$", 24, C["ink_bright"], bold=True, spacing=-0.02)
-        self.field(p, "AmountDue", MONEY, size=24, color=C["ink_bright"], bold=True)
+        self.field(p, "InvoiceAmountDue", MONEY, size=24, color=C["ink_bright"], bold=True)
         p = self.first_para(c1); b.para_format(p, after=4, line=1.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
         self.label(p, "Payment due", size=9)
         p = c1.add_paragraph(); b.para_format(p, line=1.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
-        self.field(p, "DueDate", DATE, size=14, color=C["ink_bright"])
+        self.field(p, "InvoiceDueDate", DATE, size=14, color=C["ink_bright"])
         p = c1.add_paragraph(); b.para_format(p, before=4, line=1.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
         self.run(p, "ACH preferred. Quote ", 8.5, C["ink_mute"])
         self.field(p, "InvoiceNumber", size=8.5, color=C["ink_bright"], mono=True)
         b.row_no_split(t.rows[0])
 
     def line_items(self):
-        p = self.para(before=0, after=8, line=1.0)
+        p = self.para(before=0, after=2, line=0.6)
         widths = [3.85, 0.85, 1.0, 1.0]
         n = 1 if self.mode == "template" else len(SAMPLE_LINES)
         t = self.table(1 + n, widths)
@@ -338,7 +348,7 @@ class Inv:
             cells = t.rows[ri].cells
             for i, c in enumerate(cells):
                 b.cell_borders(c, bottom=(C["rule"], 4))
-                self.cell_pad(c, top=100, bottom=80)
+                self.cell_pad(c, top=80, bottom=60)
                 b.cell_valign(c, "top")
                 p = self.first_para(c)
                 b.para_format(p, line=1.3, align=None if i == 0 else WD_ALIGN_PARAGRAPH.RIGHT)
@@ -359,97 +369,101 @@ class Inv:
                     elif i == 1:
                         self.field(p, "Quantity", QTY, size=9.5)
                     elif i == 2:
-                        self.field(p, "UnitAmount", MONEY, size=9.5)
+                        self.field(p, "TaxInclusiveUnitAmount", MONEY, size=9.5)
                     else:
-                        self.field(p, "LineAmount", MONEY, size=9.5, color=C["ink_bright"])
+                        self.field(p, "TaxInclusiveLineAmount", MONEY, size=9.5, color=C["ink_bright"])
                         self.raw_field(p, "TableEnd:LineItem", 9.5)
             b.row_no_split(t.rows[ri])
+        self.totals_rows(t)
+
+    def totals_rows(self, t):
+        """Totals as rows of the line-item table, as in Xero's starter template. The tax row
+        is a TaxSubTotal region (TableStart in the label cell, TableEnd in the amount cell), so
+        Xero repeats it once per tax rate on the invoice; it therefore shares its row with nothing
+        else. Column 0 stays blank; the label spans the quantity and rate columns."""
+        rows = [("Subtotal", "InvoiceSubTotal", "plain"),
+                (None, "TaxTotal", "tax"),
+                ("Total", "InvoiceTotal", "total"),
+                ("Less payments", "InvoiceTotalNetPayments", "plain"),
+                ("Amount due", "InvoiceAmountDue", "due")]
+        for lab, name, kind in rows:
+            r = t.add_row()
+            c = r.cells
+            c[1].merge(c[2])
+            strong = kind == "due"
+            top, bot = (90, 60) if strong else (50, 35)
+            for ci in (0, 1, 3):
+                cell = r.cells[ci]
+                b.cell_borders(cell)
+                self.cell_pad(cell, top=top, bottom=bot)
+                b.cell_valign(cell, "bottom")
+            for ci in (1, 3):
+                if kind == "total":
+                    b.cell_borders(r.cells[ci], top=(C["rule"], 4))
+                elif strong:
+                    b.cell_borders(r.cells[ci], top=(C["ink_bright"], 8))
+            p = self.first_para(r.cells[1]); b.para_format(p, line=1.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
+            if kind == "tax":
+                self.raw_field(p, "TableStart:TaxSubTotal", 9)
+                self.field(p, "TaxCode", size=9, color=C["ink_mute"])
+            elif strong:
+                self.run(p, "Amount due (", 9, C["ink_bright"], bold=True)
+                self.field(p, "InvoiceCurrency", size=9, color=C["ink_bright"], bold=True)
+                self.run(p, ")", 9, C["ink_bright"], bold=True)
+            else:
+                self.run(p, lab, 9, C["ink_mute"])
+            p = self.first_para(r.cells[3]); b.para_format(p, line=1.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
+            self.field(p, name, MONEY, size=12 if strong else 9.5, color=C["ink_bright"], bold=strong)
+            if kind == "tax":
+                self.raw_field(p, "TableEnd:TaxSubTotal", 9)
+            b.row_no_split(r)
 
     def totals(self):
-        """Settlement block: remittance details on the left, totals on the right, one table
-        so the two stay together and the page holds everything on one sheet."""
-        widths = [1.15, 2.0, 0.55, 1.9, 1.1]
-        bank = [(None, "How to pay: ACH or wire"),
-                ("Beneficiary", "C9D Consulting LLC"),
+        """Remittance details, static, filled once in Word before upload."""
+        bank = [("Beneficiary", "C9D Consulting LLC"),
                 ("Bank", "[Bank name]"),
                 ("Routing (ACH)", "[ACH routing number]"),
                 ("Routing (wire)", "[Wire routing number]"),
                 ("Account", "[Account number]"),
                 ("Reference", "InvoiceNumber")]
-        tots = [("Subtotal", "SubTotal", False),
-                ("Sales tax", "TaxTotal", False),
-                ("Total", "Total", False),
-                ("Less amount paid", "AmountPaid", False),
-                ("Amount due (USD)", "AmountDue", True)]
-        self.para(after=10, line=1.0)
-        t = self.table(len(bank), widths)
-        self.align_fill(t)
-        for ri in range(len(bank)):
+        p = self.para(before=12, after=4, line=1.0, keep_next=True)
+        self.label(p, "How to pay: ACH or wire", C["stamp"], size=9)
+        t = self.table(len(bank), [1.25, 2.45])
+        b.table_zero_margins(t)
+        for ri, (k, v) in enumerate(bank):
             r = t.rows[ri]
-            c = r.cells
-            off = len(bank) - len(tots)
-            ti = ri - off
-            strong = 0 <= ti and tots[ti][2]
-            for ci, cell in enumerate(c):
-                top, bot = (110, 80) if strong else (60, 45)
-                left = 0 if ci == 0 else PAD
-                if ci == 1:
-                    left = 60
-                self.cell_pad(cell, top=top, bottom=bot, left=left, right=PAD if ci != 1 else 0)
-                b.cell_valign(cell, "bottom" if ci >= 3 else "top")
-            # left: remittance
-            k, v = bank[ri]
-            if k is None:
-                p = self.first_para(c[0]); b.para_format(p, line=1.0)
-                self.label(p, v, C["stamp"], size=9)
-                c[0].merge(c[1])
+            for ci, cell in enumerate(r.cells):
+                b.cell_borders(cell, bottom=(C["rule"], 2))
+                b.cell_margins(cell, top=60, bottom=45, left=0 if ci == 0 else 60, right=0)
+            p = self.first_para(r.cells[0]); b.para_format(p, line=1.0)
+            self.run(p, k, 8, C["ink_mute"])
+            p = self.first_para(r.cells[1]); b.para_format(p, line=1.0)
+            if v == "InvoiceNumber":
+                self.field(p, v, size=8.5, color=C["ink_bright"], mono=True, bold=True)
             else:
-                for cell in (c[0], c[1]):
-                    b.cell_borders(cell, bottom=(C["rule"], 2))
-                p = self.first_para(c[0]); b.para_format(p, line=1.0)
-                self.run(p, k, 8, C["ink_mute"])
-                p = self.first_para(c[1]); b.para_format(p, line=1.0)
-                if v == "InvoiceNumber":
-                    self.field(p, v, size=8.5, color=C["stamp"], mono=True, bold=True)
-                else:
-                    ph = v.startswith("[")
-                    self.run(p, v, 8.5, C["stamp"] if ph else C["ink_bright"])
-            # right: totals
-            if ti >= 0:
-                lab, name, strong = tots[ti]
-                if strong:
-                    for cell in (c[3], c[4]):
-                        b.cell_borders(cell, top=(C["ink_bright"], 8))
-                elif name == "Total":
-                    for cell in (c[3], c[4]):
-                        b.cell_borders(cell, top=(C["rule"], 4))
-                p = self.first_para(c[3]); b.para_format(p, line=1.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
-                if strong:
-                    self.run(p, lab, 9, C["ink_bright"], bold=True)
-                else:
-                    self.run(p, lab, 9, C["ink_mute"])
-                p = self.first_para(c[4]); b.para_format(p, line=1.0, align=WD_ALIGN_PARAGRAPH.RIGHT)
-                self.field(p, name, MONEY, size=12 if strong else 9.5, color=C["ink_bright"], bold=strong)
+                ph = v.startswith("[")
+                self.run(p, v, 8.5, C["stamp"] if ph else C["ink_bright"])
             b.row_no_split(r)
-            for cell in r.cells:
-                for pp in cell.paragraphs:
-                    pp.paragraph_format.keep_with_next = ri < len(bank) - 1
+            for pp in (pp for cell in r.cells for pp in cell.paragraphs):
+                pp.paragraph_format.keep_with_next = ri < len(bank) - 1
 
     def terms(self):
         """Client-neutral: the governing agreement differs by client (a CSA and SOW, or a
         client's own agreement and work order), so the theme names neither and never restates
         a payment term the agreement governs."""
-        p = self.para(before=14, after=4, line=1.0, keep_next=True)
+        p = self.para(before=12, after=4, line=1.0, keep_next=True)
         self.label(p, "Terms", size=9)
         p = self.para(after=0, line=1.4)
         self.run(p, "Payment is due by the date above. Quote the invoice number as the payment reference so it "
                     "reconciles on arrival. Invoiced under the agreement and the work order or statement of work "
                     "named in the reference line, whose payment terms govern. Billing questions: ", 8.5, C["ink"])
         self.run(p, "[billing email]", 8.5, C["stamp"])
-        self.run(p, ".", 8.5, C["ink"])
+        self.run(p, ". ", 8.5, C["ink"])
+        # Xero's pay-online message and link; prints nothing unless payment services are set up
+        self.field(p, "PaymentMessageAndUrl", size=8.5, color=C["stamp"])
 
     def closing(self):
-        p = self.para(before=14, after=0, line=1.0)
+        p = self.para(before=10, after=0, line=1.0)
         b.add_top_border(p, C["rule"], sz=4, space=6)
         # v3.0 footer closer: the closing line in sentence case and italic, not tracked caps
         self.run(p, BRAND["closing"], 10, C["ink_mute"]).italic = True

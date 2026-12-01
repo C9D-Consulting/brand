@@ -38,15 +38,15 @@ Top to bottom:
    Xero rasterises images and mishandles transparency) on the left; the invoice number in mono and
    "Client confidential" in stamp on the right; hairline below.
 2. Title: "Invoice", bold, ink bright.
-3. Parties: Billed to, From (with the EIN line), and the invoice facts (number, issued, due, reference).
+3. Parties: Billed to, From (with the tax ID line from Xero), and the invoice facts (number, issued, due, reference).
 4. Amount-due panel: the summary panel of document mode, bg-2 fill with a stamp-dim bar on the left,
    amount due in display size, due date and the payment-reference instruction. An accounts-payable
    reader sees what to pay and by when first.
 5. Line items: quiet header (sentence case, ink mute, rule-bright underline); description in bold ink
    bright with any second line of the Xero description in ink mute; quantity, rate and amount
    right-aligned.
-6. Settlement: remittance details on the left (static, filled once in Word before upload), totals on
-   the right with Amount due on the last row under a heavy rule. One table, so they stay together.
+6. Totals: rows of the line-item table, right side, Amount due last under a heavy rule. Then the
+   remittance details (static, filled once in Word before upload) in their own block.
 7. Terms: payment reference instruction, then a client-neutral line: invoiced under the agreement
    and the work order or statement of work named in the reference line, whose payment terms govern.
    The theme names no agreement type and restates no payment term, so one theme serves clients on a
@@ -55,22 +55,37 @@ Top to bottom:
 
 ## Merge fields
 
+Every name below is taken from Xero's own starter template
+(`DOCX-invoice-template-tax-inclusive-NZ.docx`, downloaded from Xero's advanced invoice template
+guide). Names not in that template are not used, because a wrong name prints blank.
+
 | Field | Where |
 | --- | --- |
-| `InvoiceNumber` | Chrome, facts, amount band, payment reference |
-| `InvoiceDate`, `DueDate` | Facts and amount band, `\@ "MMM d, yyyy"` |
-| `Reference` | Facts. Carries Engagement ID, SOW and the client PO |
-| `ContactName`, `PostalAddress` | Billed to |
+| `InvoiceNumber` | Masthead, facts, amount panel, remittance reference |
+| `InvoiceDate`, `InvoiceDueDate` | Facts and amount panel, `\@ "MMM d, yyyy"` |
+| `Reference` | Facts. Carries Engagement ID, work order or SOW, and any client PO |
+| `ContactName`, `ContactPostalAddress` | Billed to |
 | `OrganisationName`, `OrganisationPostalAddress` | From |
+| `OrganisationTaxDisplayName`, `OrganisationTaxDisplayNumber` | From. Set in Xero under Organisation details, so the EIN never lives in the theme |
+| `InvoiceCurrency` | Amount panel and Amount due labels |
 | `TableStart:LineItem` ... `TableEnd:LineItem` | First and last cell of the one line-item row |
-| `Description`, `Quantity`, `UnitAmount`, `LineAmount` | Line items, money as `\# "#,##0.00"` |
-| `SubTotal`, `TaxTotal`, `Total`, `AmountPaid`, `AmountDue` | Totals |
+| `Description`, `Quantity`, `TaxInclusiveUnitAmount`, `TaxInclusiveLineAmount` | Line items |
+| `InvoiceSubTotal`, `InvoiceTotal`, `InvoiceTotalNetPayments`, `InvoiceAmountDue` | Totals rows |
+| `TableStart:TaxSubTotal`, `TaxCode`, `TaxTotal`, `TableEnd:TaxSubTotal` | Tax row, repeated by Xero once per tax rate |
+| `PaymentMessageAndUrl` | End of Terms. Blank unless Xero online payments are set up |
 
-`TableStart`, `TableEnd` and the line-item fields are confirmed by published Xero guidance.
-`PostalAddress` and `TaxTotal` follow Xero's naming pattern but are not yet confirmed against
-Xero's own starter template; check them first in Xero's preview. A wrong name prints blank.
+Money uses Xero's switch, `\# "#,##0.00;(#,##0.00)"`, so credits show in parentheses; quantity uses
+`\# "#,##0.00##"`.
 
-Every field shows a sample value as its result, and the two table markers show nothing, so the
+The totals are rows of the line-item table, as in Xero's template. The tax row is a repeating
+region, so it shares its row with nothing else; that is why the remittance details sit in their
+own block below the totals rather than beside them.
+
+The line amounts are the tax-inclusive pair because those are the names Xero's template confirms.
+Every current C9D Consulting invoice is tax exempt, where inclusive and exclusive are equal. If a
+client is ever invoiced with sales tax, check the line amounts in Xero's preview before sending.
+
+Every field shows a sample value as its result, and the region markers show nothing, so the
 unmerged template reads like a finished invoice in Word and in phone previewers. Xero reads only
 the field codes. When editing in Word, a field shades grey when selected and Alt+F9 shows the codes;
 never type over a field.
@@ -86,7 +101,8 @@ never type over a field.
 
 ## Before upload
 
-Fill the bracketed placeholders (EIN, bank, routing numbers, account, billing email) in Word.
-They are deliberately not in the generator, so no tax or account identifiers live in this repository. Then in
+Fill the bracketed placeholders (bank, routing numbers, account, billing email) in Word. They are
+deliberately not in the generator, so no account details live in this repository. Set the EIN in
+Xero (Settings, Organisation details, tax display name and number), not in the theme. Then in
 Xero: Settings, Invoice settings, New Branding Theme, Custom .docx, upload, and preview a draft
 invoice before setting the theme as default.
