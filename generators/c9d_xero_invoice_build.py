@@ -472,7 +472,7 @@ class Inv:
         head = t.rows[0].cells
         head[0].merge(head[1])
         for ci in (0, 3):
-            b.cell_margins(t.rows[0].cells[ci], top=220, bottom=60, left=0, right=0)
+            b.cell_margins(t.rows[0].cells[ci], top=500, bottom=60, left=0, right=0)
         p = self.first_para(t.rows[0].cells[0]); b.para_format(p, line=1.0)
         self.run(p, "How to pay: ACH or wire", 9, C["stamp"], bold=True)
         p = self.first_para(t.rows[0].cells[3]); b.para_format(p, line=1.0)
