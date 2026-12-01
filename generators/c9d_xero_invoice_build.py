@@ -130,7 +130,7 @@ class Inv:
         s.page_width, s.page_height = Inches(8.5), Inches(11)
         s.left_margin = s.right_margin = Inches(SIDE)
         s.top_margin, s.bottom_margin = Inches(0.55), Inches(0.8)
-        s.header_distance, s.footer_distance = Inches(0.35), Inches(0.4)
+        s.header_distance, s.footer_distance = Inches(0.35), Inches(0.35)
         st = d.styles["Normal"]
         st.font.name = FACE["sans"]; st.font.size = Pt(9.5)
         st.paragraph_format.space_before = Pt(0)
@@ -472,7 +472,7 @@ class Inv:
         head = t.rows[0].cells
         head[0].merge(head[1])
         for ci in (0, 3):
-            b.cell_margins(t.rows[0].cells[ci], top=500, bottom=60, left=0, right=0)
+            b.cell_margins(t.rows[0].cells[ci], top=420, bottom=60, left=0, right=0)
         p = self.first_para(t.rows[0].cells[0]); b.para_format(p, line=1.0)
         self.run(p, "How to pay: ACH or wire", 9, C["stamp"], bold=True)
         p = self.first_para(t.rows[0].cells[3]); b.para_format(p, line=1.0)
@@ -503,8 +503,9 @@ class Inv:
         p = tc.add_paragraph(); b.para_format(p, before=6, line=1.5)
         self.run(p, "Billing questions: ", 9, C["ink"])
         self.run(p, BILLING_EMAIL, 9, C["stamp"])
-        # Xero's pay-online message and link; prints nothing unless payment services are set up
-        p = tc.add_paragraph(); b.para_format(p, line=1.5)
+        # Xero's pay-online message and link, on the same line: it prints nothing unless payment
+        # services are set up, and a paragraph of its own would still take a line when empty
+        self.run(p, " ", 9)
         self.field(p, "PaymentMessageAndUrl", size=9, color=C["stamp"])
         last = len(t.rows) - 1
         for ri, r in enumerate(t.rows):
@@ -554,6 +555,10 @@ class Inv:
         self.totals()
         self.terms()
         self.closing()
+        # Word needs a paragraph after a final table; renderers add a full-height one if it is
+        # missing, which can push an empty second page. Give it one of exact 1pt height.
+        tail = self.spacer(1)
+        r = tail.add_run(""); r.font.size = Pt(1)
         self.footer()
         PPR = ["pStyle", "keepNext", "keepLines", "pageBreakBefore", "framePr", "widowControl", "numPr",
                "suppressLineNumbers", "pBdr", "shd", "tabs", "suppressAutoHyphens", "kinsoku", "wordWrap",
