@@ -29,29 +29,29 @@ faces, change `FACE` in the generator and rebuild.
 
 ## Layout
 
-US Letter, 0.9in side margins, one page for a typical invoice. Document mode (v3.0): the
-`color.document` tokens from `assets/tokens.json` on a white page, sentence-case labels in the sans
-face at bold weight, mono for identifiers only (invoice number, reference), no letterspaced capitals.
-Top to bottom:
+US Letter, 0.75in side margins, one page for a typical invoice. Document mode (v3.0) on a white
+page: the `color.document` tokens, one face (Arial), sentence case throughout, bold kept for what an
+accounts-payable reader acts on (client and sender names, the due date, the amount due), and mono
+only where people copy character by character (the remittance numbers and reference). The layout
+follows the "C9D Consulting Invoice" design canvas (2026-11-30). Top to bottom:
 
-1. Masthead line: the horizontal light wordmark (cropped to its ink and flattened onto white, because
-   Xero rasterises images and mishandles transparency) on the left; the invoice number in mono and
-   "Client confidential" in stamp on the right; hairline below.
-2. Title: "Invoice", bold, ink bright.
-3. Parties: Billed to, From (with the tax ID line from Xero), and the invoice facts (number, issued, due, reference).
-4. Amount-due panel: the summary panel of document mode, bg-2 fill with a stamp-dim bar on the left,
-   amount due in display size, due date and the payment-reference instruction. An accounts-payable
-   reader sees what to pay and by when first.
-5. Line items: quiet header (sentence case, ink mute, rule-bright underline); description in bold ink
-   bright with any second line of the Xero description in ink mute; quantity, rate and amount
-   right-aligned.
-6. Totals: rows of the line-item table, right side, Amount due last under a heavy rule. Then the
-   remittance details (static, filled once in Word before upload) in their own block.
-7. Terms: payment reference instruction, then a client-neutral line: invoiced under the agreement
-   and the work order or statement of work named in the reference line, whose payment terms govern.
-   The theme names no agreement type and restates no payment term, so one theme serves clients on a
-   C9D Consulting CSA and SOW and clients on their own agreement.
-8. Closing line in italic sentence case, then the attribution footer on every page.
+1. Masthead: the horizontal light wordmark (cropped to its ink and flattened onto white, because
+   Xero rasterises images and mishandles transparency) and "Client confidential" in stamp; hairline.
+2. Title: "Invoice" with the invoice number beside it in ink dim. The one place the number leads.
+3. Parties: Billed to and From in two balanced columns. The From address is set in sentence case
+   in the generator (`ORG_ADDRESS`), because Xero prints the organisation address in capitals.
+4. Facts row under a hairline: Issued, Due (bold) and Reference, small labels over values.
+5. Amount-due panel: bg-2 fill with a stamp-dim bar on the left; amount due large, then Pay by with
+   the due date and the payment-reference instruction.
+6. Line items with a quiet header, then the totals as rows of the same table (as in Xero's starter
+   template), Amount due last under a heavy rule.
+7. How to pay beside Terms, in one flat table: label and value columns with a hairline per row, and
+   the Terms cell merged down the right. Terms: the client-neutral line, the billing contact and
+   Xero's pay-online link when a payment service is set up.
+8. Closing line in italic, then the attribution footer on every page.
+
+Word merges tables that touch, so every table is separated from the next by a spacer paragraph of
+exact small height. Remove one and two sections fuse into one table.
 
 ## Merge fields
 
@@ -101,9 +101,15 @@ never type over a field.
 
 ## Before upload
 
-Fill the bracketed placeholders (bank, routing numbers, account) in Word. They are deliberately
-not in the generator, so no account details live in this repository. The billing contact in Terms
-is billing@c9d.consulting, set as `BILLING_EMAIL` in the generator. Set the EIN in
-Xero (Settings, Organisation details, tax display name and number), not in the theme. Then in
-Xero: Settings, Invoice settings, New Branding Theme, Custom .docx, upload, and preview a draft
+Remittance details (bank, ACH and wire routing numbers, account) and the tax ID never live in this
+repository. Build the copy for upload with a JSON file kept outside it:
+
+`python3 generators/c9d_xero_invoice_build.py template out.docx /path/outside/repo/remittance.json`
+
+(or set `C9D_INVOICE_PRIVATE`). Keys: `bank`, `routing_ach`, `routing_wire`, `account`,
+`tax_id_label`, `tax_id`. Equal routing numbers print as one "Routing (ACH and wire)" row. Without
+the file, the build prints bracketed placeholders and takes the tax ID from Xero's organisation
+settings. No editing in Word either way: a change to the invoice is made here and rebuilt.
+
+Then in Xero: Invoice settings, the branding theme, upload the built .docx, and preview a draft
 invoice before setting the theme as default.
