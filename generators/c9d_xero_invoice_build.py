@@ -81,7 +81,7 @@ SAMPLE = {
     "InvoiceNumber": "INV-0001",
     "InvoiceDate": "Nov 2, 2026",
     "InvoiceDueDate": "Nov 17, 2026",
-    "Reference": "ENG-2026-001 · Work Order 1 · PO 44817",
+    "Reference": "ENG-2026-001 · Work Order #1 · PO 44817",
     "ContactName": "Northwind Holdings, Inc.",
     "ContactPostalAddress": "Attn: Accounts Payable\n500 Main Street, Suite 1200\nDallas, TX 75201",
     "OrganisationName": "C9D Consulting LLC",
@@ -314,13 +314,15 @@ class Inv:
             self.field(p, "OrganisationTaxDisplayNumber", size=9.75, color=C["ink_mute"])
 
     def facts(self):
-        """One row of facts under a hairline: Issued, Due (bold), Reference."""
+        """One row of facts under a hairline: Issued, Due (bold), and Engagement and reference.
+        Xero's .docx themes expose no tracking categories, so the Engagement ID travels in the
+        Reference field, first, as handbook stage 13 sets: "ENG-2026-003 · Work Order #1 · PO 4481"."""
         self.spacer(10)
         t = self.table(1, [1.55, 1.55, CONTENT - 3.1])
         b.table_zero_margins(t)
         rows = [("Issued", "InvoiceDate", DATE, False),
                 ("Due", "InvoiceDueDate", DATE, True),
-                ("Reference", "Reference", "", False)]
+                ("Engagement and reference", "Reference", "", False)]
         for c, (lab, name, sw, strong) in zip(t.rows[0].cells, rows):
             b.cell_borders(c, top=(C["rule"], 4))
             b.cell_margins(c, top=150, bottom=0, left=0, right=160)

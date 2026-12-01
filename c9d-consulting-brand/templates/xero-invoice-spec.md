@@ -40,7 +40,9 @@ follows the "C9D Consulting Invoice" design canvas (2026-11-30). Top to bottom:
 2. Title: "Invoice" with the invoice number beside it in ink dim. The one place the number leads.
 3. Parties: Billed to and From in two balanced columns. The From address is set in sentence case
    in the generator (`ORG_ADDRESS`), because Xero prints the organisation address in capitals.
-4. Facts row under a hairline: Issued, Due (bold) and Reference, small labels over values.
+4. Facts row under a hairline: Issued, Due (bold), and Engagement and reference, small labels over
+   values. Xero's .docx themes expose no tracking categories, so the Engagement ID travels first in
+   the Reference field, as handbook stage 13 sets: `ENG-2026-003 · Work Order #1 · PO 4481`.
 5. Amount-due panel: bg-2 fill with a stamp-dim bar on the left; amount due large, then Pay by with
    the due date and the payment-reference instruction.
 6. Line items with a quiet header, then the totals as rows of the same table (as in Xero's starter
