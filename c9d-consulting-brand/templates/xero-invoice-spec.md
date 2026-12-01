@@ -101,8 +101,9 @@ never type over a field.
 
 ## Before upload
 
-Fill the bracketed placeholders (bank, routing numbers, account, billing email) in Word. They are
-deliberately not in the generator, so no account details live in this repository. Set the EIN in
+Fill the bracketed placeholders (bank, routing numbers, account) in Word. They are deliberately
+not in the generator, so no account details live in this repository. The billing contact in Terms
+is billing@c9d.consulting, set as `BILLING_EMAIL` in the generator. Set the EIN in
 Xero (Settings, Organisation details, tax display name and number), not in the theme. Then in
 Xero: Settings, Invoice settings, New Branding Theme, Custom .docx, upload, and preview a draft
 invoice before setting the theme as default.

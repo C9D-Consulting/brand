@@ -64,6 +64,8 @@ def prepare_logo():
     bg = Image.new("RGB", c.size, (255, 255, 255)); bg.paste(c, mask=c.split()[3])
     bg.save(LOGO)
 SIDE = 0.9
+# Billing contact printed in Terms; the practice billing address, not a personal mailbox
+BILLING_EMAIL = "billing@c9d.consulting"
 CONTENT = 8.5 - 2 * SIDE   # 6.7in text block
 PAD = 144                  # 0.1in cell side padding, as the brand build
 
@@ -457,7 +459,7 @@ class Inv:
         self.run(p, "Payment is due by the date above. Quote the invoice number as the payment reference so it "
                     "reconciles on arrival. Invoiced under the agreement and the work order or statement of work "
                     "named in the reference line, whose payment terms govern. Billing questions: ", 8.5, C["ink"])
-        self.run(p, "[billing email]", 8.5, C["stamp"])
+        self.run(p, BILLING_EMAIL, 8.5, C["stamp"])
         self.run(p, ". ", 8.5, C["ink"])
         # Xero's pay-online message and link; prints nothing unless payment services are set up
         self.field(p, "PaymentMessageAndUrl", size=8.5, color=C["stamp"])
