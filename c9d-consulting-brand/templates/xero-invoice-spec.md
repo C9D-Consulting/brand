@@ -32,7 +32,7 @@ faces, change `FACE` in the generator and rebuild.
 US Letter, 0.75in side margins, one page for a typical invoice. Document mode (v3.0) on a white
 page: the `color.document` tokens, one face (Arial), sentence case throughout, bold kept for what an
 accounts-payable reader acts on (client and sender names, the due date, the amount due), and mono
-only where people copy character by character (the remittance numbers and reference). The layout
+nowhere: Xero renders Courier New thin and grey, so the remittance numbers are Arial too. The layout
 follows the "C9D Consulting Invoice" design canvas (2026-11-30). Top to bottom:
 
 1. Masthead: the horizontal light wordmark (cropped to its ink and flattened onto white, because
@@ -48,10 +48,13 @@ follows the "C9D Consulting Invoice" design canvas (2026-11-30). Top to bottom:
 7. How to pay beside Terms, in one flat table: label and value columns with a hairline per row, and
    the Terms cell merged down the right. Terms: the client-neutral line, the billing contact and
    Xero's pay-online link when a payment service is set up.
-8. Closing line in italic, then the attribution footer on every page.
+8. Footer on every page: the closing line in italic above the rule, then the attribution. It sits in
+   the footer so it can never push the body onto a second page.
 
 Word merges tables that touch, so every table is separated from the next by a spacer paragraph of
-exact small height. Remove one and two sections fuse into one table.
+exact small height. Remove one and two sections fuse into one table. Keep-with-next is set only
+between rows of a table, never from a table's last row: Xero's renderer (Aspose) moves the whole
+chain to the next page rather than break it.
 
 ## Merge fields
 

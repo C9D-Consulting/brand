@@ -383,10 +383,10 @@ class Inv:
         for ri, data in enumerate(rows, start=1):
             for i, c in enumerate(t.rows[ri].cells):
                 b.cell_borders(c, bottom=(C["rule"], 4))
-                b.cell_margins(c, top=110, bottom=110, left=0 if i == 0 else 160, right=160 if i == 0 else 0)
+                b.cell_margins(c, top=90, bottom=90, left=0 if i == 0 else 160, right=160 if i == 0 else 0)
                 b.cell_valign(c, "top")
                 p = self.first_para(c)
-                b.para_format(p, line=1.45, align=None if i == 0 else WD_ALIGN_PARAGRAPH.RIGHT)
+                b.para_format(p, line=1.35, align=None if i == 0 else WD_ALIGN_PARAGRAPH.RIGHT)
                 color = C["ink_bright"] if i == 3 else C["ink"]
                 if data is not None:
                     self.run(p, data[i], 9.75, color)
@@ -472,7 +472,7 @@ class Inv:
         head = t.rows[0].cells
         head[0].merge(head[1])
         for ci in (0, 3):
-            b.cell_margins(t.rows[0].cells[ci], top=260, bottom=60, left=0, right=0)
+            b.cell_margins(t.rows[0].cells[ci], top=220, bottom=60, left=0, right=0)
         p = self.first_para(t.rows[0].cells[0]); b.para_format(p, line=1.0)
         self.run(p, "How to pay: ACH or wire", 9, C["stamp"], bold=True)
         p = self.first_para(t.rows[0].cells[3]); b.para_format(p, line=1.0)
@@ -488,10 +488,11 @@ class Inv:
             self.run(p, k, 9, C["ink_mute"])
             p = self.first_para(c1); b.para_format(p, line=1.0)
             if v == "InvoiceNumber":
-                self.field(p, v, size=9.75, color=C["ink_bright"], mono=True, bold=True)
+                self.field(p, v, size=9.5, color=C["ink_bright"], bold=True)
             else:
                 ph = v.startswith("[")
-                self.run(p, v, 9.75 if mono else 9, C["stamp"] if ph else C["ink_bright"], mono=mono and not ph)
+                # Arial, not Courier New: Xero renders Courier New thin and grey
+                self.run(p, v, 9.5 if mono else 9, C["stamp"] if ph else C["ink_bright"])
             b.row_no_split(t.rows[i])
         tc = t.cell(1, 3).merge(t.cell(n - 1, 3))
         b.cell_margins(tc, top=40, bottom=0, left=0, right=0)
@@ -505,24 +506,26 @@ class Inv:
         # Xero's pay-online message and link; prints nothing unless payment services are set up
         p = tc.add_paragraph(); b.para_format(p, line=1.5)
         self.field(p, "PaymentMessageAndUrl", size=9, color=C["stamp"])
-        for r in t.rows:
+        last = len(t.rows) - 1
+        for ri, r in enumerate(t.rows):
             for c in r.cells:
                 for pp in c.paragraphs:
-                    pp.paragraph_format.keep_with_next = True
+                    pp.paragraph_format.keep_with_next = ri < last
 
     def terms(self):
         pass  # set beside the remittance details in totals()
 
     def closing(self):
-        p = self.para(before=12, after=0, line=1.0)
-        self.run(p, BRAND["closing"], 9.75, C["ink_mute"]).italic = True
-        p.paragraph_format.keep_with_next = False
+        pass  # the closing line sits in the footer, above the rule, so it never forces a page
+
 
     def footer(self):
         f = self.doc.sections[0].footer
         f.is_linked_to_previous = False
         for p in list(f.paragraphs):
             p._p.getparent().remove(p._p)
+        p = f.add_paragraph(); b.para_format(p, after=8, line=1.0)
+        self.run(p, BRAND["closing"], 9.75, C["ink_mute"]).italic = True
         t = f.add_table(rows=1, cols=3, width=Inches(CONTENT))
         b.table_no_borders(t); b.table_zero_margins(t)
         b.table_fixed(t, [Inches(1.9), Inches(CONTENT - 3.8), Inches(1.9)])
