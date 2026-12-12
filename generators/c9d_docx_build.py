@@ -96,6 +96,7 @@ FONT_FILES = {
 }
 BODY_MEASURE_INDENT = Inches(0)     # v1.2: body uses the full text block, no right-hand measure indent
 SIDE_MARGIN_IN = 1.0                 # standard 1in left and right margins
+BULLET_INDENT_IN = 0.2               # en-dash list marker to text; numbered lists keep 0.4in
 CONTENT_IN = 8.5 - 2 * SIDE_MARGIN_IN  # 6.5in text block
 BODY_PT = 11
 TOP_MARGIN_IN = 1.3                  # v1.3: clear air between the header hairline and the first line of body
@@ -553,14 +554,16 @@ class Writer:
     def list_block(self, items, ordered):
         for n, it in enumerate(items, 1):
             p = self.doc.add_paragraph()
-            para_format(p, after=6, line=1.5, right_indent=BODY_MEASURE_INDENT, left_indent=Inches(0.4), hanging=Inches(0.4))
+            # numbered markers ("01.") need 0.4in; a bare en-dash needs only 0.2in, or the text drifts away from it
+            indent = Inches(0.4) if ordered else Inches(BULLET_INDENT_IN)
+            para_format(p, after=6, line=1.5, right_indent=BODY_MEASURE_INDENT, left_indent=indent, hanging=indent)
             marker = f"{n:02d}." if ordered else "–"
             r = p.add_run(marker + "\t"); set_run_font(r, F["mono"] if ordered else F["regular"], 10 if ordered else BODY_PT, C["stamp_dim"])
             self.chars.update(marker)
             self.runs(p, it)
             # tab stop at the hanging indent
             pPr = p._p.get_or_add_pPr(); tabs = OxmlElement("w:tabs"); tab = OxmlElement("w:tab")
-            tab.set(qn("w:val"), "left"); tab.set(qn("w:pos"), str(int(0.4 * 1440))); tabs.append(tab); pPr.append(tabs)
+            tab.set(qn("w:val"), "left"); tab.set(qn("w:pos"), str(int((0.4 if ordered else BULLET_INDENT_IN) * 1440))); tabs.append(tab); pPr.append(tabs)
 
     def table(self, rows):
         ncols = max(len(r) for r in rows)
@@ -643,6 +646,12 @@ class Writer:
             e = OxmlElement("w:embedTrueTypeFonts"); settings.insert(0, e)
             e2 = OxmlElement("w:saveSubsetFonts"); settings.insert(1, e2)
         uf = OxmlElement("w:updateFields"); uf.set(qn("w:val"), "true"); settings.append(uf)
+        # default tab stop at the bullet indent: viewers that ignore per-paragraph tab stops
+        # (iOS and macOS Quick Look) then still land list text at 0.2in (dash) and 0.4in ("01.")
+        dts = settings.find(qn("w:defaultTabStop"))
+        if dts is None:
+            dts = OxmlElement("w:defaultTabStop"); settings.append(dts)
+        dts.set(qn("w:val"), str(int(BULLET_INDENT_IN * 1440)))
         # core properties
         cp = self.doc.core_properties
         cp.title = self.meta.get("title", ""); cp.author = "Brandon Wilburn, C9D Consulting"
